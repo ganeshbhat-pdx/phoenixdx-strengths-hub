@@ -12,7 +12,7 @@ export async function POST(req: Request) {
   const password = String(body.password ?? '');
   if (!email || !password) return bad('Enter your work email and password.');
   if (rateLimited(`login:${email}`)) return bad('Too many attempts. Please wait a few minutes and try again.', 429);
-  const user = getUserByEmail(email);
+  const user = await getUserByEmail(email);
   if (!user || !(await bcrypt.compare(password, user.password_hash))) {
     return bad('That email and password don’t match an account.', 401);
   }

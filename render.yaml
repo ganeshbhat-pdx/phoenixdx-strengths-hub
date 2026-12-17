@@ -1,0 +1,25 @@
+# Render Blueprint: New → Blueprint in the Render dashboard, pick this repo, then fill in the values marked sync: false.
+services:
+  - type: web
+    name: phoenixdx-strengths-hub
+    runtime: node
+    plan: free
+    region: singapore # closest Render region to the Supabase project in Sydney
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /login
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL # Supabase → Connect → Session pooler URI (…pooler.supabase.com:5432) with your database password
+        sync: false
+      - key: SUPABASE_URL # Supabase → Project Settings → Data API → Project URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY # Supabase → Project Settings → API Keys → Secret key (sb_secret_…)
+        sync: false
+      - key: ALLOWED_EMAIL_DOMAINS
+        value: phoenix-dx.com
+      - key: ADMIN_EMAILS # optional: comma-separated emails that can manage every profile (e.g. HR)
+        sync: false

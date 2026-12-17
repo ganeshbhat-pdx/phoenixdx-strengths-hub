@@ -5,6 +5,6 @@ import Constellation from './Constellation';
 
 export default async function ConstellationPage() {
   const user = await requireUser();
-  const mine = getEmployeeForUser(user.id);
-  return <Constellation people={listPeople()} myId={mine?.id ?? null} />;
+  const mine = await getEmployeeForUser(user.id);
+  return <Constellation people={(await listPeople())} myId={mine?.id ?? null} />;
 }

@@ -31,7 +31,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   const jar = await cookies();
   const claims = await verifySession(jar.get(SESSION_COOKIE)?.value);
   if (!claims) return null;
-  const user = getUserById(claims.uid);
+  const user = await getUserById(claims.uid);
   if (!user) return null;
   return { id: user.id, email: user.email, name: user.name, isAdmin: !!user.is_admin || isAdminEmail(user.email) };
 }

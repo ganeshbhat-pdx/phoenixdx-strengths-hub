@@ -15,9 +15,9 @@ import RankList from './RankList';
 
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
-  const row = getEmployee(Number((await params).id));
+  const row = await getEmployee(Number((await params).id));
   if (!row) notFound();
-  const people = listPeople();
+  const people = (await listPeople());
   const p = people.find((x) => x.id === row.id)!;
   const canEdit = row.user_id === user.id || user.isAdmin;
   const mix = personDomainMix(p);

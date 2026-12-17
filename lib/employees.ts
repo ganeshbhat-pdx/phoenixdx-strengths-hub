@@ -1,8 +1,4 @@
 import 'server-only';
-import fs from 'node:fs';
-import path from 'node:path';
-import crypto from 'node:crypto';
-import { REPORTS_DIR } from './db';
 import { parseReportPdf } from './parse';
 import { normaliseRanking } from './strengths';
 
@@ -59,21 +55,4 @@ export async function readEmployeeForm(form: FormData, requireRanking: boolean):
   }
   if (requireRanking && !ranking) return 'Upload a CliftonStrengths PDF or pick your top five themes.';
   return { name, email, role, team, testDate, ranking, report };
-}
-
-export function saveReport(bytes: Uint8Array): string {
-  fs.mkdirSync(REPORTS_DIR, { recursive: true });
-  const file = `${crypto.randomUUID()}.pdf`;
-  fs.writeFileSync(path.join(REPORTS_DIR, file), bytes, { mode: 0o600 });
-  return file;
-}
-
-export function removeReport(file: string | null) {
-  if (!file || !/^[\w-]+\.pdf$/.test(file)) return;
-  fs.rmSync(path.join(REPORTS_DIR, file), { force: true });
-}
-
-export function reportPath(file: string): string | null {
-  if (!/^[\w-]+\.pdf$/.test(file)) return null;
-  return path.join(REPORTS_DIR, file);
 }

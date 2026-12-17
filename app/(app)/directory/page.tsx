@@ -5,7 +5,7 @@ import DirectoryView from './DirectoryView';
 
 export default async function DirectoryPage() {
   const user = await requireUser();
-  const people = listPeople();
-  const mine = getEmployeeForUser(user.id);
+  const people = (await listPeople());
+  const mine = await getEmployeeForUser(user.id);
   return <DirectoryView people={people} myId={mine?.id ?? null} isAdmin={user.isAdmin} />;
 }

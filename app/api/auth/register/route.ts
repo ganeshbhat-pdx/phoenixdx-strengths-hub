@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { db, getUserByEmail, type UserRow } from '@/lib/db';
+import { sql, getUserByEmail, type UserRow } from '@/lib/db';
 import { allowedDomains, isAdminEmail, startSession } from '@/lib/auth';
 import { bad, rateLimited } from '@/lib/http';
 
@@ -21,16 +21,17 @@ export async function POST(req: Request) {
     return bad(`Use your work email (${domains.map((d) => '@' + d).join(' or ')}).`);
   }
   if (password.length < 10) return bad('Choose a password with at least 10 characters.');
-  if (getUserByEmail(email)) return bad('An account with that email already exists. Try signing in.', 409);
+  if (await getUserByEmail(email)) return bad('An account with that email already exists. Try signing in.', 409);
 
-  const conn = db();
-  // The very first account becomes an admin so someone can look after the directory.
-  const first = (conn.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number }).n === 0;
+  const db = await sql();
   const hash = await bcrypt.hash(password, 11);
-  const info = conn
-    .prepare('INSERT INTO users (email, name, password_hash, is_admin) VALUES (?, ?, ?, ?)')
-    .run(email, name, hash, first || isAdminEmail(email) ? 1 : 0);
-  const user = conn.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid) as UserRow;
+  // The very first account becomes an admin so someone can look after the directory.
+  const [user] = await db<UserRow[]>`
+    INSERT INTO users (email, name, password_hash, is_admin)
+    VALUES (${email}, ${name}, ${hash}, ${isAdminEmail(email)} OR NOT EXISTS (SELECT 1 FROM users))
+    ON CONFLICT (email) DO NOTHING
+    RETURNING *`;
+  if (!user) return bad('An account with that email already exists. Try signing in.', 409);
   await startSession(user);
   return NextResponse.json({ ok: true });
 }

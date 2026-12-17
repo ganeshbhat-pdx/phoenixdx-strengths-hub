@@ -5,6 +5,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+
+### Added
+- Free hosting setup: a Render Blueprint (`render.yaml`) and step-by-step Render + Supabase instructions in the README.
+- Uploaded reports are stored in a private Supabase Storage bucket (PDF only, 15 MB limit), created automatically on the first upload. Local development still keeps reports on disk when Supabase isn't configured.
+- `supabase/` folder recording the schema (`migrations/`) and the reports bucket (`config.toml`) for the strengths-hub project.
+
+### Changed
+- The database moved from a local SQLite file to Postgres (Supabase), so data survives redeploys on hosts without a disk. Tables are created on first use, with Row Level Security switched on so Supabase's public API can't read them.
+- `npm run seed:demo` and `npm run reset:demo` now work against `DATABASE_URL`.
+
+### Removed
+- The `better-sqlite3` dependency.
+
 ## [0.1.0] - 2026-12-17
 
 ### Added

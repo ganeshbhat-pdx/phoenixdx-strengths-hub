@@ -12,8 +12,8 @@ import EmptyState from '@/components/EmptyState';
 
 export default async function Home() {
   const user = await requireUser();
-  const people = listPeople();
-  const mine = getEmployeeForUser(user.id);
+  const people = (await listPeople());
+  const mine = await getEmployeeForUser(user.id);
   const myPerson = mine ? people.find((p) => p.id === mine.id) : undefined;
   const counts = themeCounts(people);
   const teams = groupBy(people, 'team');
