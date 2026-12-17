@@ -8,7 +8,7 @@ The hub starts empty and fills in as people upload their reports. No theme is ra
 
 | Page | What it does |
 | --- | --- |
-| **Sign in** | Work email and password. Only addresses on `ALLOWED_EMAIL_DOMAINS` can create accounts. |
+| **Sign in** | Work email and password through Firebase Authentication. Only `ALLOWED_EMAIL_DOMAINS` addresses get in, and each address must be confirmed through an emailed link. Forgotten passwords are reset by email. |
 | **Home** | Headline numbers, the company's domain balance and the most common top-five themes. |
 | **Directory** | Everyone's name, role, team, email, test date, top five and report. Search, filter and sort. |
 | **Add / edit results** | Drop in the Gallup PDF and the ranked themes, name and date are read automatically. Top five can also be entered by hand. |
@@ -37,50 +37,37 @@ Sources: [Gallup: CliftonStrengths domains](https://www.gallup.com/cliftonstreng
 
 ## Tech
 
-Next.js 15 (App Router) · React 19 · Postgres via `postgres` (Supabase) · Supabase Storage for reports · `jose` signed session cookies · `bcryptjs` · `unpdf` for PDF text · `motion` for animation · `d3-force` for the people web · `lucide-react` outline icons.
+Next.js 15 (App Router) · React 19 · Firebase App Hosting · Firestore · Firebase Storage · Firebase Authentication · `unpdf` for PDF text · `motion` for animation · `d3-force` for the people web · `lucide-react` outline icons.
 
-## Hosting for free (Render + Supabase)
+## Hosting on Firebase
 
-The hub runs on a free [Render](https://render.com) web service, with its database and uploaded reports in a free [Supabase](https://supabase.com) project.
+The hub runs on **Firebase App Hosting** (the website), with **Firestore** (profiles and accounts), **Firebase Storage** (uploaded reports) and **Firebase Authentication** (sign-in). On App Hosting the server gets its Firebase access automatically, so there are no keys or passwords to store. App Hosting needs the project on the **Blaze** (pay-as-you-go) plan; at this size it normally stays within the free allowance.
 
-**1. Supabase** (database and report storage)
+One-time setup in the [Firebase console](https://console.firebase.google.com):
 
-1. Create a project at [supabase.com/dashboard](https://supabase.com/dashboard) and save the database password. (Ours is in Sydney; the Render server runs in Singapore, its closest region.)
-2. **Connect** → **Session pooler** → copy the URI and put your database password in it. This is `DATABASE_URL`.
-3. **Project Settings → Data API** → copy the **Project URL**. This is `SUPABASE_URL`.
-4. **Project Settings → API Keys** → copy a **Secret key** (`sb_secret_…`). This is `SUPABASE_SECRET_KEY`.
+1. **Authentication → Get started → Sign-in method → Email/Password → Enable** (leave "Email link" off) → Save.
+2. **Firestore Database → Create database →** location `australia-southeast1` (Sydney) **→ Start in production mode**.
+3. **Storage → Get started → Start in production mode →** same location.
+   Production mode blocks all browser access, which is what we want: only the hub's server reads and writes. The same rules are kept in [`firestore.rules`](firestore.rules) and [`storage.rules`](storage.rules).
+4. **App Hosting → Get started →** region `asia-southeast1` (Singapore, the closest to Australia) **→** connect GitHub and pick this repo, branch `main`, root directory `/` **→** backend name `strengths-hub` **→** create or pick a web app when asked **→ Finish and deploy**.
+5. When the first rollout is done, copy the `….hosted.app` address. Add it under **Authentication → Settings → Authorized domains**.
+6. Open the address and create the first account with a `@phoenix-dx.com` email. The first account to sign in becomes the admin.
 
-The app creates its tables and a private `reports` bucket on first use. The same schema is recorded in [`supabase/migrations`](supabase/migrations) and the bucket settings in [`supabase/config.toml`](supabase/config.toml), so database changes are tracked in the repo. Row Level Security is switched on for both tables, so Supabase's public API can't read them; only the server (with the connection string) can.
-
-**2. Render** (the web server)
-
-1. Sign in to [dashboard.render.com](https://dashboard.render.com) with GitHub and give it access to this repo.
-2. **New → Blueprint**, pick this repo. Render reads [`render.yaml`](render.yaml).
-3. Paste `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (and optionally `ADMIN_EMAILS`) when asked, then **Apply**. `SESSION_SECRET` is generated for you.
-4. When the deploy finishes, open the `…onrender.com` address and create the first account with your `@phoenix-dx.com` email. That account becomes the admin.
-
-Every push to `main` redeploys automatically.
-
-**Free-tier limits to know:** the Render server sleeps after about 15 minutes without visitors, so the next visit takes roughly 30 seconds to wake. Supabase pauses a free project after a week with no activity; resume it from the Supabase dashboard. Free Supabase includes 500 MB of database and 1 GB of file storage, which is plenty for a few thousand reports.
+Every push to `main` redeploys automatically. Settings such as `ALLOWED_EMAIL_DOMAINS` and `ADMIN_EMAILS` live in [`apphosting.yaml`](apphosting.yaml) (values set in the console override them).
 
 ## Run it locally
 
-You need Node 20+ and a Postgres database (a local one, or a second free Supabase project).
+You need Node 22+, Java 21+ and the Firebase CLI (`npm i -g firebase-tools`). Development runs against the Firebase **emulators**, so nothing touches the real project.
 
 ```bash
 npm install
-cp .env.example .env.local      # set DATABASE_URL and SESSION_SECRET
-npm run dev                     # http://localhost:3000
+npm run emulators                     # terminal 1: local Auth, Firestore and Storage
+cp .env.example .env.local            # terminal 2 (the defaults point at the emulators)
+npm run dev                           # http://localhost:3000
+npm run seed:demo                     # optional: 40 made-up people (emulators only)
 ```
 
-Create an account with a `@phoenix-dx.com` email. The first account becomes an admin.
-
-To see the hub full of (fictional) people on a **development** database:
-
-```bash
-npm run seed:demo    # 40 made-up people + login demo@example.com / strengths-demo
-npm run reset:demo   # removes only the demo people and demo login
-```
+Sign-up confirmation emails aren't sent by the emulator; the link is printed in the emulator's terminal instead.
 
 Tests and checks:
 
@@ -94,12 +81,12 @@ npm run typecheck
 
 Strengths reports are personal information. In this app:
 
-- Every page, API route and report download requires sign-in; signing up is limited to company email domains.
-- Uploaded PDFs are stored in a private Supabase Storage bucket with random file names. Only the server holds the key, and it hands a report only to signed-in colleagues.
+- Every page, API route and report download requires a verified sign-in from a company email domain.
+- Uploaded PDFs are stored in Firebase Storage with random file names. Security rules block all direct browser access; the server hands a report only to signed-in colleagues.
 - People can edit or remove their own profile (which deletes their report); admins can do the same for anyone.
-- `data/`, `.env*` and all `*.pdf` files are git-ignored. **Never commit real reports, connection strings or keys.**
+- `.env*` and all `*.pdf` files are git-ignored. **Never commit real reports or keys.**
 
-Natural next steps: single sign-on with Microsoft Entra ID (to replace passwords), a consent note on first upload, and an export for HR.
+Natural next steps: company single sign-on (Microsoft or Google), a consent note on first upload, and an export for HR.
 
 ## Changelog
 

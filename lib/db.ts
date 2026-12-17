@@ -1,34 +1,35 @@
 import 'server-only';
-import postgres from 'postgres';
+import { FieldValue, type Firestore } from 'firebase-admin/firestore';
+import { firestore } from './firebase-admin';
 
-// Postgres (Supabase in production). DATABASE_URL should be the Supabase "Session pooler" URI.
+// Firestore layout:
+//   users/{uid}         accounts (uid from Firebase Authentication)
+//   employees/{id}      profiles; id is a small number so links stay short (/people/12)
+//   meta/counters       the next profile number
+// Security rules deny all browser access (firestore.rules): only this server reads and writes.
 
-export interface UserRow {
-  id: number;
+export interface UserDoc {
+  id: string;
   email: string;
   name: string;
-  password_hash: string;
-  is_admin: boolean;
-  created_at: Date;
+  isAdmin: boolean;
 }
 
-export interface EmployeeRow {
+export interface EmployeeDoc {
   id: number;
-  user_id: number | null;
+  userId: string | null;
   name: string;
   email: string;
   role: string;
   team: string;
-  test_date: string | null; // YYYY-MM-DD
+  testDate: string | null; // YYYY-MM-DD
   ranking: string[];
-  report_file: string | null;
-  created_at: Date;
-  updated_at: Date;
+  reportFile: string | null;
 }
 
 export interface Employee {
   id: number;
-  userId: number | null;
+  userId: string | null;
   name: string;
   email: string;
   role: string;
@@ -38,107 +39,106 @@ export interface Employee {
   hasReport: boolean;
 }
 
-type Sql = ReturnType<typeof postgres>;
-const g = globalThis as unknown as { __hubSql?: Sql; __hubSchema?: Promise<void> };
+export type EmployeeFields = Omit<EmployeeDoc, 'id'>;
 
-function connect(): Sql {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error('DATABASE_URL is not set. See README → Hosting.');
-  const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url);
-  return postgres(url, {
-    max: Number(process.env.DATABASE_POOL_SIZE ?? 5),
-    idle_timeout: 20,
-    connect_timeout: 15,
-    ssl: local ? false : 'require',
-    // Supabase's transaction pooler (port 6543) can't use prepared statements; the session pooler can.
-    prepare: !/:6543\//.test(url),
-    onnotice: () => {},
-  });
-}
-
-const SCHEMA = `
-  CREATE TABLE IF NOT EXISTS users (
-    id SERIAL PRIMARY KEY,
-    email TEXT NOT NULL UNIQUE,
-    name TEXT NOT NULL,
-    password_hash TEXT NOT NULL,
-    is_admin BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-  );
-  CREATE TABLE IF NOT EXISTS employees (
-    id SERIAL PRIMARY KEY,
-    user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE SET NULL,
-    name TEXT NOT NULL,
-    email TEXT NOT NULL DEFAULT '',
-    role TEXT NOT NULL DEFAULT '',
-    team TEXT NOT NULL DEFAULT '',
-    test_date TEXT,
-    ranking JSONB NOT NULL,
-    report_file TEXT,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-  );
-  -- The app talks to Postgres directly, never through Supabase's public Data API,
-  -- so lock that door: with RLS on and no policies, the public API sees nothing.
-  ALTER TABLE users ENABLE ROW LEVEL SECURITY;
-  ALTER TABLE employees ENABLE ROW LEVEL SECURITY;
-`;
-
-/** The shared connection, with the tables created on first use. */
-export async function sql(): Promise<Sql> {
-  if (!g.__hubSql) g.__hubSql = connect();
-  const conn = g.__hubSql;
-  if (!g.__hubSchema) {
-    g.__hubSchema = conn.unsafe(SCHEMA).then(() => undefined);
-    g.__hubSchema.catch(() => {
-      g.__hubSchema = undefined; // retry on the next request
-    });
+const g = globalThis as unknown as { __hubDb?: Firestore };
+function db(): Firestore {
+  if (!g.__hubDb) {
+    g.__hubDb = firestore();
+    g.__hubDb.settings({ ignoreUndefinedProperties: true });
   }
-  await g.__hubSchema;
-  return conn;
+  return g.__hubDb;
 }
+const employees = () => db().collection('employees');
+const counters = () => db().collection('meta').doc('counters');
 
-export function toEmployee(r: EmployeeRow): Employee {
+function asEmployee(data: FirebaseFirestore.DocumentData): EmployeeDoc {
   return {
-    id: r.id,
-    userId: r.user_id,
-    name: r.name,
-    email: r.email,
-    role: r.role,
-    team: r.team,
-    testDate: r.test_date,
-    ranking: r.ranking,
-    hasReport: !!r.report_file,
+    id: Number(data.id),
+    userId: data.userId ?? null,
+    name: data.name ?? '',
+    email: data.email ?? '',
+    role: data.role ?? '',
+    team: data.team ?? '',
+    testDate: data.testDate ?? null,
+    ranking: Array.isArray(data.ranking) ? data.ranking : [],
+    reportFile: data.reportFile ?? null,
   };
 }
 
+export function toEmployee(r: EmployeeDoc): Employee {
+  const { reportFile, ...rest } = r;
+  return { ...rest, hasReport: !!reportFile };
+}
+
 export async function listEmployees(): Promise<Employee[]> {
-  const db = await sql();
-  const rows = await db<EmployeeRow[]>`SELECT * FROM employees ORDER BY lower(name)`;
-  return rows.map(toEmployee);
+  const snap = await employees().get();
+  return snap.docs
+    .map((d) => toEmployee(asEmployee(d.data())))
+    .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
 }
 
-export async function getEmployee(id: number): Promise<EmployeeRow | undefined> {
-  if (!Number.isInteger(id)) return undefined;
-  const db = await sql();
-  const [row] = await db<EmployeeRow[]>`SELECT * FROM employees WHERE id = ${id}`;
-  return row;
+export async function getEmployee(id: number): Promise<EmployeeDoc | undefined> {
+  if (!Number.isInteger(id) || id < 1) return undefined;
+  const doc = await employees().doc(String(id)).get();
+  return doc.exists ? asEmployee(doc.data()!) : undefined;
 }
 
-export async function getEmployeeForUser(userId: number): Promise<EmployeeRow | undefined> {
-  const db = await sql();
-  const [row] = await db<EmployeeRow[]>`SELECT * FROM employees WHERE user_id = ${userId}`;
-  return row;
+export async function getEmployeeForUser(uid: string): Promise<EmployeeDoc | undefined> {
+  const snap = await employees().where('userId', '==', uid).limit(1).get();
+  return snap.empty ? undefined : asEmployee(snap.docs[0].data());
 }
 
-export async function getUserById(id: number): Promise<UserRow | undefined> {
-  const db = await sql();
-  const [row] = await db<UserRow[]>`SELECT * FROM users WHERE id = ${id}`;
-  return row;
+/** Creates a profile. Returns null when the account already has one. */
+export async function createEmployee(fields: EmployeeFields): Promise<number | null> {
+  return db().runTransaction(async (tx) => {
+    if (fields.userId) {
+      const existing = await tx.get(employees().where('userId', '==', fields.userId).limit(1));
+      if (!existing.empty) return null;
+    }
+    const c = await tx.get(counters());
+    const id = ((c.data()?.employees as number | undefined) ?? 0) + 1;
+    tx.set(counters(), { employees: id }, { merge: true });
+    tx.set(employees().doc(String(id)), {
+      ...fields,
+      id,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    return id;
+  });
 }
 
-export async function getUserByEmail(email: string): Promise<UserRow | undefined> {
-  const db = await sql();
-  const [row] = await db<UserRow[]>`SELECT * FROM users WHERE email = ${email.toLowerCase()}`;
-  return row;
+export async function updateEmployee(id: number, fields: Partial<EmployeeFields>): Promise<void> {
+  await employees().doc(String(id)).update({ ...fields, updatedAt: FieldValue.serverTimestamp() });
+}
+
+export async function deleteEmployee(id: number): Promise<void> {
+  await employees().doc(String(id)).delete();
+}
+
+export async function getUserById(uid: string): Promise<UserDoc | undefined> {
+  const doc = await db().collection('users').doc(uid).get();
+  if (!doc.exists) return undefined;
+  const d = doc.data()!;
+  return { id: doc.id, email: d.email, name: d.name, isAdmin: !!d.isAdmin };
+}
+
+/** Records the account on sign-in. The very first account becomes an admin. */
+export async function upsertUser(uid: string, email: string, name: string, admin: boolean): Promise<UserDoc> {
+  return db().runTransaction(async (tx) => {
+    const ref = db().collection('users').doc(uid);
+    const [doc, c] = await Promise.all([tx.get(ref), tx.get(counters())]);
+    if (doc.exists) {
+      const d = doc.data()!;
+      const user = { id: uid, email, name: d.name || name, isAdmin: !!d.isAdmin || admin };
+      tx.update(ref, { email, isAdmin: user.isAdmin, lastSignInAt: FieldValue.serverTimestamp() });
+      return user;
+    }
+    const first = !c.data()?.users;
+    const user = { id: uid, email, name, isAdmin: first || admin };
+    tx.set(counters(), { users: ((c.data()?.users as number | undefined) ?? 0) + 1 }, { merge: true });
+    tx.set(ref, { email, name, isAdmin: user.isAdmin, createdAt: FieldValue.serverTimestamp(), lastSignInAt: FieldValue.serverTimestamp() });
+    return user;
+  });
 }

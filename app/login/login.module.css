@@ -107,3 +107,23 @@
     padding: 28px 22px;
   }
 }
+.notice {
+  background: rgba(14, 159, 110, 0.18);
+  border: 1px solid rgba(110, 231, 183, 0.5);
+  color: #dcfce7;
+  padding: 12px 16px;
+  border-radius: 14px;
+  font-weight: 600;
+}
+.link {
+  justify-self: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--sky);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}

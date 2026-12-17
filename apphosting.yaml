@@ -1,0 +1,16 @@
+# Firebase App Hosting settings. Values set in the Firebase console override these.
+runConfig:
+  minInstances: 0 # scale to zero when nobody's using it (costs nothing while idle)
+  maxInstances: 2
+  memoryMiB: 1024
+  cpu: 1
+  concurrency: 40
+
+env:
+  # Who can use the hub.
+  - variable: ALLOWED_EMAIL_DOMAINS
+    value: phoenix-dx.com
+  # Optional: comma-separated emails that can add, edit and remove anyone's profile (for example HR).
+  # The very first account to sign in is an admin regardless.
+  - variable: ADMIN_EMAILS
+    value: ""

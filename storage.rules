@@ -1,0 +1,10 @@
+rules_version = '2';
+// Reports are served only through the hub's server, which checks the viewer is signed in.
+// Browsers get no direct access at all.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,22 +1,28 @@
 import 'server-only';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { getUserById, type UserRow } from './db';
-import { SESSION_COOKIE, SESSION_DAYS, signSession, verifySession } from './session';
+import { getUserById } from './db';
+import { adminAuth } from './firebase-admin';
+import { SESSION_COOKIE, SESSION_DAYS } from './session-cookie';
 
 export interface CurrentUser {
-  id: number;
+  id: string;
   email: string;
   name: string;
   isAdmin: boolean;
 }
 
-/** Comma-separated list of email domains allowed to create accounts. */
+/** Comma-separated list of email domains allowed to use the hub. */
 export function allowedDomains(): string[] {
   return (process.env.ALLOWED_EMAIL_DOMAINS ?? 'phoenix-dx.com')
     .split(',')
     .map((d) => d.trim().toLowerCase())
     .filter(Boolean);
+}
+
+export function emailAllowed(email: string): boolean {
+  const domains = allowedDomains();
+  return !domains.length || domains.includes(email.toLowerCase().split('@')[1] ?? '');
 }
 
 export function isAdminEmail(email: string): boolean {
@@ -29,11 +35,16 @@ export function isAdminEmail(email: string): boolean {
 
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   const jar = await cookies();
-  const claims = await verifySession(jar.get(SESSION_COOKIE)?.value);
-  if (!claims) return null;
-  const user = await getUserById(claims.uid);
-  if (!user) return null;
-  return { id: user.id, email: user.email, name: user.name, isAdmin: !!user.is_admin || isAdminEmail(user.email) };
+  const cookie = jar.get(SESSION_COOKIE)?.value;
+  if (!cookie) return null;
+  try {
+    const claims = await adminAuth().verifySessionCookie(cookie);
+    const user = await getUserById(claims.uid);
+    if (!user) return null;
+    return { id: user.id, email: user.email, name: user.name, isAdmin: user.isAdmin || isAdminEmail(user.email) };
+  } catch {
+    return null;
+  }
 }
 
 export async function requireUser(): Promise<CurrentUser> {
@@ -42,19 +53,29 @@ export async function requireUser(): Promise<CurrentUser> {
   return user;
 }
 
-export async function startSession(user: UserRow): Promise<void> {
-  const token = await signSession({ uid: user.id, name: user.name, admin: !!user.is_admin });
+/** Swaps a fresh Firebase ID token for a long-lived, httpOnly session cookie. */
+export async function startSession(idToken: string): Promise<void> {
+  const expiresIn = SESSION_DAYS * 24 * 60 * 60 * 1000;
+  const cookie = await adminAuth().createSessionCookie(idToken, { expiresIn });
   const jar = await cookies();
-  jar.set(SESSION_COOKIE, token, {
+  jar.set(SESSION_COOKIE, cookie, {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production' && process.env.INSECURE_COOKIES !== '1',
     path: '/',
-    maxAge: SESSION_DAYS * 24 * 60 * 60,
+    maxAge: expiresIn / 1000,
   });
 }
 
 export async function endSession(): Promise<void> {
   const jar = await cookies();
+  const cookie = jar.get(SESSION_COOKIE)?.value;
   jar.delete(SESSION_COOKIE);
+  if (cookie) {
+    // Sign out everywhere this session was used.
+    await adminAuth()
+      .verifySessionCookie(cookie)
+      .then((c) => adminAuth().revokeRefreshTokens(c.uid))
+      .catch(() => {});
+  }
 }

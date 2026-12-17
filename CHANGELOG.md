@@ -5,6 +5,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-17
+
+### Changed
+- **Hosting moved to Firebase**, which PhoenixDX already pays for: App Hosting runs the site, Firestore holds profiles and accounts, and Firebase Storage holds uploaded reports. The server gets its access automatically, so no keys or connection strings are stored anywhere.
+- **Sign-in now uses Firebase Authentication.** New accounts must confirm their email through a link before they can sign in, so nobody can sign up as a colleague. Added "Forgotten your password?" with an emailed reset link. Only `ALLOWED_EMAIL_DOMAINS` addresses are accepted, checked again on the server.
+- Sessions are Firebase session cookies (`__session`, httpOnly, 14 days), checked on every page and API call. Signing out ends the session everywhere.
+- `npm run seed:demo` and `npm run reset:demo` now run against the local Firebase emulators only.
+
+### Added
+- `apphosting.yaml`, `firebase.json`, and `firestore.rules` / `storage.rules`, which deny all direct browser access.
+- Local development on the Firebase emulators (`npm run emulators`).
+
+### Fixed
+- Uploaded reports were saved empty: the PDF reader took over the file's memory while reading it. The reader now works on a copy, and a test guards against it.
+
+### Removed
+- Render and Supabase setup (`render.yaml`, `supabase/`) and the `postgres`, `jose` and `bcryptjs` dependencies.
+
 ## [0.2.0] - 2026-12-17
 
 ### Added
