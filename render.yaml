@@ -4,7 +4,7 @@ services:
     name: phoenixdx-strengths-hub
     runtime: node
     plan: free
-    region: singapore
+    region: singapore # closest Render region to the Supabase project in Sydney
     buildCommand: npm ci && npm run build
     startCommand: npm start
     healthCheckPath: /login
@@ -13,7 +13,7 @@ services:
         value: "22"
       - key: SESSION_SECRET
         generateValue: true
-      - key: DATABASE_URL # Supabase → Connect → Session pooler URI (with your database password)
+      - key: DATABASE_URL # Supabase → Connect → Session pooler URI (…pooler.supabase.com:5432) with your database password
         sync: false
       - key: SUPABASE_URL # Supabase → Project Settings → Data API → Project URL
         sync: false

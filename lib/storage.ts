@@ -28,7 +28,7 @@ async function ensureBucket(sb: NonNullable<ReturnType<typeof supabase>>) {
   const res = await fetch(`${sb.url}/storage/v1/bucket`, {
     method: 'POST',
     headers: { ...sb.headers, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id: BUCKET, name: BUCKET, public: false, allowed_mime_types: ['application/pdf'] }),
+    body: JSON.stringify({ id: BUCKET, name: BUCKET, public: false, file_size_limit: 15728640, allowed_mime_types: ['application/pdf'] }),
   });
   if (!res.ok && res.status !== 409) {
     const text = await res.text();

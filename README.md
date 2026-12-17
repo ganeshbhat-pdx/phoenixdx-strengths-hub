@@ -45,12 +45,12 @@ The hub runs on a free [Render](https://render.com) web service, with its databa
 
 **1. Supabase** (database and report storage)
 
-1. Create a project at [supabase.com/dashboard](https://supabase.com/dashboard). Pick the **Southeast Asia (Singapore)** region to sit next to the Render server, and save the database password.
+1. Create a project at [supabase.com/dashboard](https://supabase.com/dashboard) and save the database password. (Ours is in Sydney; the Render server runs in Singapore, its closest region.)
 2. **Connect** → **Session pooler** → copy the URI and put your database password in it. This is `DATABASE_URL`.
 3. **Project Settings → Data API** → copy the **Project URL**. This is `SUPABASE_URL`.
 4. **Project Settings → API Keys** → copy a **Secret key** (`sb_secret_…`). This is `SUPABASE_SECRET_KEY`.
 
-The app creates its tables and a private `reports` bucket on first use. Row Level Security is switched on for both tables, so Supabase's public API can't read them; only the server (with the connection string) can.
+The app creates its tables and a private `reports` bucket on first use. The same schema is recorded in [`supabase/migrations`](supabase/migrations) and the bucket settings in [`supabase/config.toml`](supabase/config.toml), so database changes are tracked in the repo. Row Level Security is switched on for both tables, so Supabase's public API can't read them; only the server (with the connection string) can.
 
 **2. Render** (the web server)
 
