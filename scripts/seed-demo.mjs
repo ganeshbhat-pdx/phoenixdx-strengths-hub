@@ -1,28 +1,33 @@
 // Fills the hub with ~40 fictional people so you can see it working.
 // Usage: npm run seed:demo        (adds demo people and a demo login)
 //        npm run reset:demo       (removes the demo people and the demo login only)
-// Everyone here is made up and uses @example.com addresses.
-import Database from 'better-sqlite3';
+// Needs DATABASE_URL.
+// Everyone here is made up and uses @example.com addresses. Don't seed a live company hub.
+import postgres from 'postgres';
 import bcrypt from 'bcryptjs';
-import fs from 'node:fs';
-import path from 'node:path';
 
-const DATA_DIR = path.resolve(process.env.DATA_DIR ?? 'data');
-fs.mkdirSync(path.join(DATA_DIR, 'reports'), { recursive: true });
-const db = new Database(path.join(DATA_DIR, 'hub.sqlite'));
-db.exec(`
-  CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL,
-    password_hash TEXT NOT NULL, is_admin INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')));
-  CREATE TABLE IF NOT EXISTS employees (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE SET NULL,
+const url = process.env.DATABASE_URL;
+if (!url) {
+  console.error('Set DATABASE_URL first (see .env.example).');
+  process.exit(1);
+}
+const sql = postgres(url, { ssl: /@(localhost|127\.0\.0\.1)[:/]/.test(url) ? false : 'require', prepare: !/:6543\//.test(url), onnotice: () => {} });
+
+// Same tables as lib/db.ts creates (kept in step by hand).
+await sql.unsafe(`
+  CREATE TABLE IF NOT EXISTS users (id SERIAL PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL, password_hash TEXT NOT NULL,
+    is_admin BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+  CREATE TABLE IF NOT EXISTS employees (id SERIAL PRIMARY KEY, user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE SET NULL,
     name TEXT NOT NULL, email TEXT NOT NULL DEFAULT '', role TEXT NOT NULL DEFAULT '', team TEXT NOT NULL DEFAULT '', test_date TEXT,
-    ranking TEXT NOT NULL, report_file TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')));
+    ranking JSONB NOT NULL, report_file TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+  ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE employees ENABLE ROW LEVEL SECURITY;
 `);
-
-const DEMO = "email LIKE '%@example.com'";
-db.prepare(`DELETE FROM employees WHERE ${DEMO}`).run();
-db.prepare(`DELETE FROM users WHERE ${DEMO}`).run();
+await sql`DELETE FROM employees WHERE email LIKE '%@example.com'`;
+await sql`DELETE FROM users WHERE email LIKE '%@example.com'`;
 if (process.argv.includes('--clear')) {
   console.log('Removed demo people and the demo login.');
+  await sql.end();
   process.exit(0);
 }
 
@@ -57,7 +62,6 @@ function ranking(bias) {
   return scored.sort((a, b) => b.s - a.s).map((x) => x.t);
 }
 
-const insert = db.prepare('INSERT INTO employees (name, email, role, team, test_date, ranking) VALUES (?, ?, ?, ?, ?, ?)');
 const used = new Set();
 for (let i = 0; i < FIRST.length; i++) {
   const t = TEAMS[i % TEAMS.length];
@@ -68,9 +72,12 @@ for (let i = 0; i < FIRST.length; i++) {
   const role = t.roles[Math.floor(rnd() * t.roles.length)];
   const day = new Date(Date.UTC(2023, 0, 1) + Math.floor(rnd() * 1400) * 86400000).toISOString().slice(0, 10);
   const r = ranking(t.bias);
-  insert.run(`${first} ${last}`, `${first}.${last}@example.com`.toLowerCase(), role, t.team, day, JSON.stringify(rnd() < 0.15 ? r.slice(0, 5) : r));
+  const ranking_ = rnd() < 0.15 ? r.slice(0, 5) : r;
+  await sql`INSERT INTO employees (name, email, role, team, test_date, ranking)
+    VALUES (${`${first} ${last}`}, ${`${first}.${last}@example.com`.toLowerCase()}, ${role}, ${t.team}, ${day}, ${sql.json(ranking_)})`;
 }
 
 const hash = bcrypt.hashSync('strengths-demo', 10);
-db.prepare('INSERT INTO users (email, name, password_hash, is_admin) VALUES (?, ?, ?, 1)').run('demo@example.com', 'Demo Viewer', hash);
+await sql`INSERT INTO users (email, name, password_hash, is_admin) VALUES ('demo@example.com', 'Demo Viewer', ${hash}, TRUE)`;
 console.log(`Added ${FIRST.length} demo people. Sign in as demo@example.com / strengths-demo`);
+await sql.end();

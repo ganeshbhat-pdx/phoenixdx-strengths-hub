@@ -1,18 +1,15 @@
 import 'server-only';
-import Database from 'better-sqlite3';
-import fs from 'node:fs';
-import path from 'node:path';
+import postgres from 'postgres';
 
-export const DATA_DIR = path.resolve(process.env.DATA_DIR ?? path.join(process.cwd(), 'data'));
-export const REPORTS_DIR = path.join(DATA_DIR, 'reports');
+// Postgres (Supabase in production). DATABASE_URL should be the Supabase "Session pooler" URI.
 
 export interface UserRow {
   id: number;
   email: string;
   name: string;
   password_hash: string;
-  is_admin: number;
-  created_at: string;
+  is_admin: boolean;
+  created_at: Date;
 }
 
 export interface EmployeeRow {
@@ -22,11 +19,11 @@ export interface EmployeeRow {
   email: string;
   role: string;
   team: string;
-  test_date: string | null;
-  ranking: string; // JSON array of theme names
+  test_date: string | null; // YYYY-MM-DD
+  ranking: string[];
   report_file: string | null;
-  created_at: string;
-  updated_at: string;
+  created_at: Date;
+  updated_at: Date;
 }
 
 export interface Employee {
@@ -39,42 +36,65 @@ export interface Employee {
   testDate: string | null;
   ranking: string[];
   hasReport: boolean;
-  createdAt: string;
-  updatedAt: string;
 }
 
-const g = globalThis as unknown as { __hubDb?: Database.Database };
+type Sql = ReturnType<typeof postgres>;
+const g = globalThis as unknown as { __hubSql?: Sql; __hubSchema?: Promise<void> };
 
-export function db(): Database.Database {
-  if (g.__hubDb) return g.__hubDb;
-  fs.mkdirSync(REPORTS_DIR, { recursive: true });
-  const conn = new Database(path.join(DATA_DIR, 'hub.sqlite'));
-  conn.pragma('journal_mode = WAL');
-  conn.pragma('foreign_keys = ON');
-  conn.exec(`
-    CREATE TABLE IF NOT EXISTS users (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      email TEXT NOT NULL UNIQUE COLLATE NOCASE,
-      name TEXT NOT NULL,
-      password_hash TEXT NOT NULL,
-      is_admin INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-    CREATE TABLE IF NOT EXISTS employees (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE SET NULL,
-      name TEXT NOT NULL,
-      email TEXT NOT NULL DEFAULT '',
-      role TEXT NOT NULL DEFAULT '',
-      team TEXT NOT NULL DEFAULT '',
-      test_date TEXT,
-      ranking TEXT NOT NULL,
-      report_file TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-  `);
-  g.__hubDb = conn;
+function connect(): Sql {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error('DATABASE_URL is not set. See README → Hosting.');
+  const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url);
+  return postgres(url, {
+    max: Number(process.env.DATABASE_POOL_SIZE ?? 5),
+    idle_timeout: 20,
+    connect_timeout: 15,
+    ssl: local ? false : 'require',
+    // Supabase's transaction pooler (port 6543) can't use prepared statements; the session pooler can.
+    prepare: !/:6543\//.test(url),
+    onnotice: () => {},
+  });
+}
+
+const SCHEMA = `
+  CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    is_admin BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE TABLE IF NOT EXISTS employees (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE SET NULL,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL DEFAULT '',
+    role TEXT NOT NULL DEFAULT '',
+    team TEXT NOT NULL DEFAULT '',
+    test_date TEXT,
+    ranking JSONB NOT NULL,
+    report_file TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  -- The app talks to Postgres directly, never through Supabase's public Data API,
+  -- so lock that door: with RLS on and no policies, the public API sees nothing.
+  ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE employees ENABLE ROW LEVEL SECURITY;
+`;
+
+/** The shared connection, with the tables created on first use. */
+export async function sql(): Promise<Sql> {
+  if (!g.__hubSql) g.__hubSql = connect();
+  const conn = g.__hubSql;
+  if (!g.__hubSchema) {
+    g.__hubSchema = conn.unsafe(SCHEMA).then(() => undefined);
+    g.__hubSchema.catch(() => {
+      g.__hubSchema = undefined; // retry on the next request
+    });
+  }
+  await g.__hubSchema;
   return conn;
 }
 
@@ -87,30 +107,38 @@ export function toEmployee(r: EmployeeRow): Employee {
     role: r.role,
     team: r.team,
     testDate: r.test_date,
-    ranking: JSON.parse(r.ranking) as string[],
+    ranking: r.ranking,
     hasReport: !!r.report_file,
-    createdAt: r.created_at,
-    updatedAt: r.updated_at,
   };
 }
 
-export function listEmployees(): Employee[] {
-  const rows = db().prepare('SELECT * FROM employees ORDER BY name COLLATE NOCASE').all() as EmployeeRow[];
+export async function listEmployees(): Promise<Employee[]> {
+  const db = await sql();
+  const rows = await db<EmployeeRow[]>`SELECT * FROM employees ORDER BY lower(name)`;
   return rows.map(toEmployee);
 }
 
-export function getEmployee(id: number): EmployeeRow | undefined {
-  return db().prepare('SELECT * FROM employees WHERE id = ?').get(id) as EmployeeRow | undefined;
+export async function getEmployee(id: number): Promise<EmployeeRow | undefined> {
+  if (!Number.isInteger(id)) return undefined;
+  const db = await sql();
+  const [row] = await db<EmployeeRow[]>`SELECT * FROM employees WHERE id = ${id}`;
+  return row;
 }
 
-export function getEmployeeForUser(userId: number): EmployeeRow | undefined {
-  return db().prepare('SELECT * FROM employees WHERE user_id = ?').get(userId) as EmployeeRow | undefined;
+export async function getEmployeeForUser(userId: number): Promise<EmployeeRow | undefined> {
+  const db = await sql();
+  const [row] = await db<EmployeeRow[]>`SELECT * FROM employees WHERE user_id = ${userId}`;
+  return row;
 }
 
-export function getUserById(id: number): UserRow | undefined {
-  return db().prepare('SELECT * FROM users WHERE id = ?').get(id) as UserRow | undefined;
+export async function getUserById(id: number): Promise<UserRow | undefined> {
+  const db = await sql();
+  const [row] = await db<UserRow[]>`SELECT * FROM users WHERE id = ${id}`;
+  return row;
 }
 
-export function getUserByEmail(email: string): UserRow | undefined {
-  return db().prepare('SELECT * FROM users WHERE email = ?').get(email) as UserRow | undefined;
+export async function getUserByEmail(email: string): Promise<UserRow | undefined> {
+  const db = await sql();
+  const [row] = await db<UserRow[]>`SELECT * FROM users WHERE email = ${email.toLowerCase()}`;
+  return row;
 }

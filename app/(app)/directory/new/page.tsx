@@ -7,10 +7,10 @@ import ProfileForm from '@/components/ProfileForm';
 export default async function NewProfilePage({ searchParams }: { searchParams: Promise<{ for?: string }> }) {
   const user = await requireUser();
   const { for: forWho } = await searchParams;
-  const mine = getEmployeeForUser(user.id);
+  const mine = await getEmployeeForUser(user.id);
   const onBehalf = user.isAdmin && (forWho === 'other' || !!mine);
   if (mine && !onBehalf) redirect(`/people/${mine.id}/edit`);
-  const people = listPeople();
+  const people = (await listPeople());
   const teams = [...new Set(people.map((p) => p.team).filter(Boolean))].sort();
   const roles = [...new Set(people.map((p) => p.role).filter(Boolean))].sort();
   return (

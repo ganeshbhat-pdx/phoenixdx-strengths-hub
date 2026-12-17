@@ -6,11 +6,11 @@ import ProfileForm from '@/components/ProfileForm';
 
 export default async function EditProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
-  const row = getEmployee(Number((await params).id));
+  const row = await getEmployee(Number((await params).id));
   if (!row) notFound();
   if (row.user_id !== user.id && !user.isAdmin) redirect(`/people/${row.id}`);
   const e = toEmployee(row);
-  const people = listPeople();
+  const people = (await listPeople());
   const teams = [...new Set(people.map((p) => p.team).filter(Boolean))].sort();
   const roles = [...new Set(people.map((p) => p.role).filter(Boolean))].sort();
   return (

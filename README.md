@@ -37,19 +37,45 @@ Sources: [Gallup: CliftonStrengths domains](https://www.gallup.com/cliftonstreng
 
 ## Tech
 
-Next.js 15 (App Router) · React 19 · SQLite via `better-sqlite3` · `jose` signed session cookies · `bcryptjs` · `unpdf` for PDF text · `motion` for animation · `d3-force` for the people web · `lucide-react` outline icons.
+Next.js 15 (App Router) · React 19 · Postgres via `postgres` (Supabase) · Supabase Storage for reports · `jose` signed session cookies · `bcryptjs` · `unpdf` for PDF text · `motion` for animation · `d3-force` for the people web · `lucide-react` outline icons.
+
+## Hosting for free (Render + Supabase)
+
+The hub runs on a free [Render](https://render.com) web service, with its database and uploaded reports in a free [Supabase](https://supabase.com) project.
+
+**1. Supabase** (database and report storage)
+
+1. Create a project at [supabase.com/dashboard](https://supabase.com/dashboard). Pick the **Southeast Asia (Singapore)** region to sit next to the Render server, and save the database password.
+2. **Connect** → **Session pooler** → copy the URI and put your database password in it. This is `DATABASE_URL`.
+3. **Project Settings → Data API** → copy the **Project URL**. This is `SUPABASE_URL`.
+4. **Project Settings → API Keys** → copy a **Secret key** (`sb_secret_…`). This is `SUPABASE_SECRET_KEY`.
+
+The app creates its tables and a private `reports` bucket on first use. Row Level Security is switched on for both tables, so Supabase's public API can't read them; only the server (with the connection string) can.
+
+**2. Render** (the web server)
+
+1. Sign in to [dashboard.render.com](https://dashboard.render.com) with GitHub and give it access to this repo.
+2. **New → Blueprint**, pick this repo. Render reads [`render.yaml`](render.yaml).
+3. Paste `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (and optionally `ADMIN_EMAILS`) when asked, then **Apply**. `SESSION_SECRET` is generated for you.
+4. When the deploy finishes, open the `…onrender.com` address and create the first account with your `@phoenix-dx.com` email. That account becomes the admin.
+
+Every push to `main` redeploys automatically.
+
+**Free-tier limits to know:** the Render server sleeps after about 15 minutes without visitors, so the next visit takes roughly 30 seconds to wake. Supabase pauses a free project after a week with no activity; resume it from the Supabase dashboard. Free Supabase includes 500 MB of database and 1 GB of file storage, which is plenty for a few thousand reports.
 
 ## Run it locally
 
+You need Node 20+ and a Postgres database (a local one, or a second free Supabase project).
+
 ```bash
 npm install
-cp .env.example .env.local      # then set SESSION_SECRET
+cp .env.example .env.local      # set DATABASE_URL and SESSION_SECRET
 npm run dev                     # http://localhost:3000
 ```
 
 Create an account with a `@phoenix-dx.com` email. The first account becomes an admin.
 
-To see the hub full of (fictional) people:
+To see the hub full of (fictional) people on a **development** database:
 
 ```bash
 npm run seed:demo    # 40 made-up people + login demo@example.com / strengths-demo
@@ -64,25 +90,14 @@ SAMPLE_REPORT=/path/to/a/report.pdf npm test   # also checks a real report (kept
 npm run typecheck
 ```
 
-## Deploying
-
-The app needs a Node 20+ host with a **persistent disk** for `DATA_DIR` (the SQLite database and uploaded PDFs), for example a small VM, Azure App Service with a mounted share, Fly.io or Railway with a volume. Serverless hosts without a disk won't keep data.
-
-```bash
-npm ci && npm run build
-SESSION_SECRET=... ALLOWED_EMAIL_DOMAINS=phoenix-dx.com ADMIN_EMAILS=hr@phoenix-dx.com DATA_DIR=/var/lib/strengths npm start
-```
-
-Serve it over HTTPS (session cookies are `Secure` in production) and back up `DATA_DIR`.
-
 ## Privacy
 
 Strengths reports are personal information. In this app:
 
 - Every page, API route and report download requires sign-in; signing up is limited to company email domains.
-- Uploaded PDFs are stored in `DATA_DIR/reports` with random file names and are never served publicly.
+- Uploaded PDFs are stored in a private Supabase Storage bucket with random file names. Only the server holds the key, and it hands a report only to signed-in colleagues.
 - People can edit or remove their own profile (which deletes their report); admins can do the same for anyone.
-- `data/` and all `*.pdf` files are git-ignored. **Never commit real reports or the database.**
+- `data/`, `.env*` and all `*.pdf` files are git-ignored. **Never commit real reports, connection strings or keys.**
 
 Natural next steps: single sign-on with Microsoft Entra ID (to replace passwords), a consent note on first upload, and an export for HR.
 
