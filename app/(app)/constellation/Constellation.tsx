@@ -1,0 +1,485 @@
+'use client';
+import { useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { motion, AnimatePresence } from 'motion/react';
+import { forceSimulation, forceLink, forceManyBody, forceCenter, forceCollide, type SimulationNodeDatum } from 'd3-force';
+import { ZoomIn, ZoomOut, Maximize2, Search } from 'lucide-react';
+import { DOMAINS, THEMES, findTheme, domain as getDomain } from '@/lib/strengths';
+import { leadDomain, sharedTop, type Person } from '@/lib/stats';
+import { initials } from '@/components/Avatar';
+import ThemeChip from '@/components/ThemeChip';
+import EmptyState from '@/components/EmptyState';
+import styles from './constellation.module.css';
+
+type Layout = 'tree' | 'web';
+type Focus = { kind: 'person'; id: number } | { kind: 'theme'; name: string } | null;
+
+const R_DOMAIN = 120;
+const R_THEME = 300;
+const R_PEOPLE = 470;
+const EASE = [0.22, 1, 0.36, 1] as const;
+
+const polar = (angle: number, r: number) => ({ x: Math.cos(angle) * r, y: Math.sin(angle) * r });
+
+export default function Constellation({ people, myId }: { people: Person[]; myId: number | null }) {
+  const [layout, setLayout] = useState<Layout>('tree');
+  const [focus, setFocus] = useState<Focus>(myId ? { kind: 'person', id: myId } : null);
+  const [hover, setHover] = useState<Focus>(null);
+  const [query, setQuery] = useState('');
+  const [view, setView] = useState({ k: 1, x: 0, y: 0 });
+  const drag = useRef<{ x: number; y: number; vx: number; vy: number } | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+
+  // ---------- Tree layout (radial) ----------
+  const tree = useMemo(() => {
+    const themePos = new Map(
+      THEMES.map((t, i) => {
+        const a = (i / THEMES.length) * Math.PI * 2 - Math.PI / 2;
+        return [t.name, { ...polar(a, R_THEME), a }];
+      }),
+    );
+    const domainPos = new Map(
+      DOMAINS.map((d) => {
+        const ts = THEMES.filter((t) => t.domain === d.id).map((t) => themePos.get(t.name)!.a);
+        const a = ts.reduce((s, x) => s + x, 0) / ts.length;
+        return [d.id, { ...polar(a, R_DOMAIN), a }];
+      }),
+    );
+    const order = [...people].sort((p, q) => {
+      const ap = themePos.get(p.ranking[0])!.a;
+      const aq = themePos.get(q.ranking[0])!.a;
+      return ap - aq || themePos.get(p.ranking[1])!.a - themePos.get(q.ranking[1])!.a;
+    });
+    const twoRows = order.length > 46;
+    const personPos = new Map(
+      order.map((p, i) => {
+        const a = (i / order.length) * Math.PI * 2 - Math.PI / 2 + Math.PI / Math.max(order.length, 1);
+        const r = R_PEOPLE + (twoRows && i % 2 ? 62 : 0);
+        return [p.id, { ...polar(a, r), a }];
+      }),
+    );
+    return { themePos, domainPos, personPos };
+  }, [people]);
+
+  // ---------- Web layout (force) ----------
+  const web = useMemo(() => {
+    type N = SimulationNodeDatum & { id: number };
+    const nodes: N[] = people.map((p, i) => ({ id: p.id, x: Math.cos(i) * 200, y: Math.sin(i) * 200 }));
+    const links: { source: number; target: number; shared: string[] }[] = [];
+    for (let i = 0; i < people.length; i++)
+      for (let j = i + 1; j < people.length; j++) {
+        const s = sharedTop(people[i], people[j]);
+        if (s.length >= 2) links.push({ source: people[i].id, target: people[j].id, shared: s });
+      }
+    const sim = forceSimulation(nodes)
+      .force('link', forceLink<N, { source: number; target: number; shared: string[] }>(links.map((l) => ({ ...l }))).id((d) => d.id).distance((l) => 220 - l.shared.length * 40).strength(0.25))
+      .force('charge', forceManyBody().strength(-260))
+      .force('center', forceCenter(0, 0))
+      .force('collide', forceCollide(34))
+      .stop();
+    for (let i = 0; i < 320; i++) sim.tick();
+    // Fit into the same coordinate space as the tree.
+    const maxR = Math.max(1, ...nodes.map((n) => Math.hypot(n.x ?? 0, n.y ?? 0)));
+    const s = Math.min(1.4, 520 / maxR);
+    const pos = new Map(nodes.map((n) => [n.id, { x: (n.x ?? 0) * s, y: (n.y ?? 0) * s }]));
+    return { pos, links };
+  }, [people]);
+
+  const active = hover ?? focus;
+  const byId = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
+  const activePerson = active?.kind === 'person' ? byId.get(active.id) : undefined;
+
+  // Who is lit up for the current focus.
+  const lit = useMemo(() => {
+    if (!active) return null;
+    if (active.kind === 'theme') return new Set(people.filter((p) => p.ranking.slice(0, 5).includes(active.name)).map((p) => p.id));
+    const me = byId.get(active.id);
+    if (!me) return null;
+    return new Set([me.id, ...people.filter((p) => p.id !== me.id && sharedTop(me, p).length >= (layout === 'web' ? 2 : 1)).map((p) => p.id)]);
+  }, [active, people, byId, layout]);
+  const litThemes = useMemo(() => {
+    if (!active) return null;
+    if (active.kind === 'theme') return new Set([active.name]);
+    return new Set(byId.get(active.id)?.ranking.slice(0, 5) ?? []);
+  }, [active, byId]);
+
+  const pos = (id: number) => (layout === 'tree' ? tree.personPos.get(id)! : web.pos.get(id)!);
+
+  function zoom(f: number) {
+    setView((v) => ({ ...v, k: Math.min(4, Math.max(0.5, v.k * f)) }));
+  }
+  function onWheel(e: React.WheelEvent) {
+    zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1);
+  }
+  function onDown(e: React.PointerEvent) {
+    if ((e.target as Element).closest('[data-node]')) return;
+    drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+  }
+  function onMove(e: React.PointerEvent) {
+    const d = drag.current;
+    const svg = svgRef.current;
+    if (!d || !svg) return;
+    const scale = 1300 / svg.getBoundingClientRect().width / view.k;
+    setView((v) => ({ ...v, x: d.vx + (e.clientX - d.x) * scale, y: d.vy + (e.clientY - d.y) * scale }));
+  }
+  function onUp() {
+    drag.current = null;
+  }
+
+  function find(q: string) {
+    setQuery(q);
+    const needle = q.trim().toLowerCase();
+    if (!needle) return;
+    const p = people.find((x) => x.name.toLowerCase().includes(needle));
+    if (p) setFocus({ kind: 'person', id: p.id });
+    else {
+      const t = THEMES.find((x) => x.name.toLowerCase().startsWith(needle));
+      if (t) setFocus({ kind: 'theme', name: t.name });
+    }
+  }
+
+  if (!people.length) {
+    return (
+      <div className="stack" style={{ gap: 24 }}>
+        <Header />
+        <EmptyState title="The constellation lights up as people join" />
+      </div>
+    );
+  }
+
+  const dim = (on: boolean) => (lit ? (on ? 1 : 0.12) : 1);
+
+  return (
+    <div className="stack" style={{ gap: 24 }}>
+      <Header />
+      <div className={`glass dark ${styles.panel}`}>
+        <div className={styles.toolbar}>
+          <div className={styles.segment} role="tablist" aria-label="Layout">
+            {(['tree', 'web'] as const).map((l) => (
+              <button key={l} role="tab" aria-selected={layout === l} className={`${styles.segBtn} ${layout === l ? styles.segOn : ''}`} onClick={() => setLayout(l)}>
+                {layout === l && <motion.span layoutId="cl-seg" className={styles.segPill} transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
+                <span>{l === 'tree' ? 'Strengths tree' : 'People web'}</span>
+              </button>
+            ))}
+          </div>
+          <label className={styles.search}>
+            <Search size={20} aria-hidden />
+            <span className="sr-only">Find a person or theme</span>
+            <input value={query} onChange={(e) => find(e.target.value)} placeholder="Find a person or theme" />
+          </label>
+          <div className={styles.zoom}>
+            <button onClick={() => zoom(1.25)} aria-label="Zoom in">
+              <ZoomIn size={22} />
+            </button>
+            <button onClick={() => zoom(0.8)} aria-label="Zoom out">
+              <ZoomOut size={22} />
+            </button>
+            <button
+              onClick={() => {
+                setView({ k: 1, x: 0, y: 0 });
+                setFocus(null);
+                setQuery('');
+              }}
+              aria-label="Reset view"
+            >
+              <Maximize2 size={20} />
+            </button>
+          </div>
+        </div>
+
+        <svg
+          ref={svgRef}
+          className={styles.svg}
+          viewBox="-650 -650 1300 1300"
+          onWheel={onWheel}
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          onPointerLeave={onUp}
+          onClick={(e) => {
+            if (!(e.target as Element).closest('[data-node]')) setFocus(null);
+          }}
+          role="img"
+          aria-label={`Constellation of ${people.length} people connected by shared top five themes`}
+        >
+          <defs>
+            <radialGradient id="core" cx="35%" cy="30%">
+              <stop offset="0%" stopColor="#fff" stopOpacity="0.9" />
+              <stop offset="100%" stopColor="#fff" stopOpacity="0" />
+            </radialGradient>
+            <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="6" result="b" />
+              <feMerge>
+                <feMergeNode in="b" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+          <motion.g animate={{ x: view.x, y: view.y, scale: view.k }} transition={{ type: 'spring', stiffness: 220, damping: 30 }}>
+            <AnimatePresence mode="wait">
+              {layout === 'tree' ? (
+                <motion.g key="tree" initial={{ opacity: 0, scale: 0.85, rotate: -8 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} exit={{ opacity: 0, scale: 1.05 }} transition={{ duration: 0.9, ease: EASE }}>
+                  {/* Guide rings */}
+                  {[R_DOMAIN, R_THEME, R_PEOPLE].map((r) => (
+                    <circle key={r} r={r} fill="none" stroke="rgba(255,255,255,.06)" strokeDasharray="2 8" />
+                  ))}
+                  {/* Trunk: centre → domains → themes */}
+                  {DOMAINS.map((d) => {
+                    const dp = tree.domainPos.get(d.id)!;
+                    return (
+                      <g key={d.id}>
+                        <motion.line x1={0} y1={0} x2={dp.x} y2={dp.y} stroke={d.colour} strokeWidth={4} strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1, opacity: lit ? 0.25 : 0.8 }} transition={{ duration: 0.8 }} />
+                        {THEMES.filter((t) => t.domain === d.id).map((t) => {
+                          const tp = tree.themePos.get(t.name)!;
+                          return (
+                            <motion.path
+                              key={t.name}
+                              d={`M${dp.x},${dp.y} Q${dp.x * 1.9},${dp.y * 1.9} ${tp.x},${tp.y}`}
+                              fill="none"
+                              stroke={d.colour}
+                              strokeWidth={1.6}
+                              initial={{ pathLength: 0 }}
+                              animate={{ pathLength: 1, opacity: litThemes ? (litThemes.has(t.name) ? 0.9 : 0.12) : 0.45 }}
+                              transition={{ duration: 1, delay: 0.3 }}
+                            />
+                          );
+                        })}
+                      </g>
+                    );
+                  })}
+                  {/* Branches: people → their top five themes */}
+                  {people.map((p) => {
+                    const pp = tree.personPos.get(p.id)!;
+                    const on = !lit || (active?.kind === 'person' ? active.id === p.id : lit.has(p.id));
+                    return p.ranking.slice(0, 5).map((t, i) => {
+                      const tp = tree.themePos.get(t)!;
+                      const showForTheme = active?.kind === 'theme' ? t === active.name : true;
+                      const visible = on && showForTheme;
+                      return (
+                        <motion.path
+                          key={`${p.id}-${t}`}
+                          d={`M${pp.x},${pp.y} Q${(pp.x + tp.x) * 0.36},${(pp.y + tp.y) * 0.36} ${tp.x},${tp.y}`}
+                          fill="none"
+                          stroke={findTheme(t)!.colour}
+                          strokeWidth={visible && lit ? 3.2 - i * 0.4 : 1.5}
+                          strokeLinecap="round"
+                          initial={{ pathLength: 0, opacity: 0 }}
+                          animate={{ pathLength: 1, opacity: lit ? (visible ? 0.95 : 0.03) : 0.42 - i * 0.05 }}
+                          transition={{ pathLength: { duration: 1.4, delay: 0.5 + i * 0.08, ease: EASE }, opacity: { duration: 0.35 } }}
+                        />
+                      );
+                    });
+                  })}
+                  {/* Theme nodes */}
+                  {THEMES.map((t, i) => {
+                    const tp = tree.themePos.get(t.name)!;
+                    const on = !litThemes || litThemes.has(t.name);
+                    const label = polar(tp.a, R_THEME - 30);
+                    const deg = (tp.a * 180) / Math.PI;
+                    const flip = deg > 90 && deg < 270;
+                    return (
+                      <motion.g
+                        key={t.name}
+                        data-node
+                        style={{ cursor: 'pointer' }}
+                        initial={{ opacity: 0, scale: 0 }}
+                        animate={{ opacity: on ? 1 : 0.25, scale: 1 }}
+                        transition={{ delay: 0.2 + i * 0.015, type: 'spring', stiffness: 260, damping: 20 }}
+                        onPointerEnter={() => setHover({ kind: 'theme', name: t.name })}
+                        onPointerLeave={() => setHover(null)}
+                        onClick={() => setFocus({ kind: 'theme', name: t.name })}
+                      >
+                        <circle cx={tp.x} cy={tp.y} r={16} fill={t.colour} filter="url(#glow)" />
+                        <circle cx={tp.x} cy={tp.y} r={16} fill="url(#core)" opacity={0.55} />
+                        <text
+                          x={label.x}
+                          y={label.y}
+                          fill="#fff"
+                          fontSize={17}
+                          fontWeight={700}
+                          dominantBaseline="middle"
+                          textAnchor={flip ? 'start' : 'end'}
+                          transform={`rotate(${flip ? deg + 180 : deg} ${label.x} ${label.y})`}
+                          style={{ pointerEvents: 'none', paintOrder: 'stroke', stroke: 'rgba(5,19,39,.85)', strokeWidth: 4 }}
+                        >
+                          {t.name}
+                        </text>
+                      </motion.g>
+                    );
+                  })}
+                  {/* Domain + core */}
+                  {DOMAINS.map((d) => {
+                    const dp = tree.domainPos.get(d.id)!;
+                    return (
+                      <g key={d.id}>
+                        <circle cx={dp.x} cy={dp.y} r={26} fill={d.colour} filter="url(#glow)" />
+                        <circle cx={dp.x} cy={dp.y} r={26} fill="url(#core)" opacity={0.5} />
+                      </g>
+                    );
+                  })}
+                  <circle r={44} fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.4)" />
+                  <image href="/brand/pdx-icon.png" x={-24} y={-21} width={48} height={42} />
+                </motion.g>
+              ) : (
+                <motion.g key="web" initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.05 }} transition={{ duration: 0.8, ease: EASE }}>
+                  {web.links.map((l, i) => {
+                    const a = web.pos.get(l.source)!;
+                    const b = web.pos.get(l.target)!;
+                    const on =
+                      !active ||
+                      (active.kind === 'person' && (l.source === active.id || l.target === active.id)) ||
+                      (active.kind === 'theme' && l.shared.includes(active.name));
+                    const colour = findTheme(active?.kind === 'theme' && l.shared.includes(active.name) ? active.name : l.shared[0])!.colour;
+                    return (
+                      <motion.line
+                        key={i}
+                        x1={a.x}
+                        y1={a.y}
+                        x2={b.x}
+                        y2={b.y}
+                        stroke={colour}
+                        strokeWidth={l.shared.length * 1.4}
+                        strokeLinecap="round"
+                        initial={{ pathLength: 0, opacity: 0 }}
+                        animate={{ pathLength: 1, opacity: active ? (on ? 0.9 : 0.04) : 0.28 }}
+                        transition={{ pathLength: { duration: 1.2, delay: 0.2 + (i % 40) * 0.01 }, opacity: { duration: 0.3 } }}
+                      />
+                    );
+                  })}
+                </motion.g>
+              )}
+            </AnimatePresence>
+
+            {/* People nodes (shared by both layouts so they glide between them) */}
+            {people.map((p, i) => {
+              const pp = pos(p.id);
+              const lead = getDomain(leadDomain(p));
+              const on = !lit || lit.has(p.id);
+              const isFocus = active?.kind === 'person' && active.id === p.id;
+              const r = isFocus ? 30 : 22;
+              return (
+                <motion.g
+                  key={p.id}
+                  data-node
+                  style={{ cursor: 'pointer' }}
+                  initial={{ x: 0, y: 0, opacity: 0, scale: 0 }}
+                  animate={{ x: pp.x, y: pp.y, opacity: dim(on), scale: 1 }}
+                  transition={{ type: 'spring', stiffness: 70, damping: 16, delay: layout === 'tree' ? 0.1 + (i % 60) * 0.012 : 0 }}
+                  onPointerEnter={() => setHover({ kind: 'person', id: p.id })}
+                  onPointerLeave={() => setHover(null)}
+                  onClick={() => setFocus({ kind: 'person', id: p.id })}
+                >
+                  <title>{`${p.name}, ${p.role}`}</title>
+                  {p.id === myId && <circle r={r + 8} fill="none" stroke="#fff" strokeWidth={2.5} strokeDasharray="4 5" />}
+                  <circle r={r} fill={findTheme(p.ranking[0])!.colour} stroke={lead.colour} strokeWidth={4} filter={isFocus ? 'url(#glow)' : undefined} />
+                  <circle r={r} fill="url(#core)" opacity={0.6} />
+                  <text textAnchor="middle" dominantBaseline="central" fill="#fff" fontSize={isFocus ? 18 : 14} fontWeight={800} style={{ pointerEvents: 'none', textShadow: '0 1px 2px rgba(0,0,0,.4)' }}>
+                    {initials(p.name)}
+                  </text>
+                  {(isFocus || layout === 'web') && (
+                    <text y={r + 20} textAnchor="middle" fill="#fff" fontSize={15} fontWeight={700} style={{ pointerEvents: 'none', paintOrder: 'stroke', stroke: 'rgba(5,19,39,.9)', strokeWidth: 4 }}>
+                      {p.name.split(' ')[0]}
+                    </text>
+                  )}
+                </motion.g>
+              );
+            })}
+          </motion.g>
+        </svg>
+
+        {/* Detail card */}
+        <AnimatePresence>
+          {active && (
+            <motion.div
+              key={active.kind === 'person' ? `p${active.id}` : `t${active.name}`}
+              className={styles.detail}
+              initial={{ opacity: 0, y: 16, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 10 }}
+              transition={{ duration: 0.3, ease: EASE }}
+            >
+              {active.kind === 'person' && activePerson ? (
+                <PersonDetail p={activePerson} people={people} />
+              ) : active.kind === 'theme' ? (
+                <ThemeDetail name={active.name} people={people} />
+              ) : null}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <div className={styles.legend}>
+          {DOMAINS.map((d) => (
+            <span key={d.id}>
+              <i style={{ background: d.colour }} />
+              {d.name}
+            </span>
+          ))}
+        </div>
+      </div>
+      <p className="muted">
+        {layout === 'tree'
+          ? 'Each person sits on the outer ring and sends a branch to each of their top five themes. People with the same number one theme sit side by side.'
+          : 'People are linked when they share two or more top-five themes. Thicker lines mean more in common.'}{' '}
+        Hover or tap anyone to light up their connections. Scroll or use the buttons to zoom, and drag to move around.
+      </p>
+    </div>
+  );
+}
+
+function Header() {
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <span className="eyebrow">Constellation</span>
+      <h1>How we’re connected</h1>
+      <p className="lede">Every line is a shared strength. Together they show how PhoenixDX holds together.</p>
+    </div>
+  );
+}
+
+function PersonDetail({ p, people }: { p: Person; people: Person[] }) {
+  const connections = people.filter((o) => o.id !== p.id && sharedTop(p, o).length > 0).length;
+  return (
+    <div className="stack" style={{ gap: 12 }}>
+      <div>
+        <Link href={`/people/${p.id}`} style={{ color: '#fff', fontWeight: 800, fontSize: '1.3rem', textDecoration: 'none' }}>
+          {p.name}
+        </Link>
+        <div style={{ color: '#cfe0f3' }}>
+          {p.role} · {p.team}
+        </div>
+        {p.email && (
+          <a href={`mailto:${p.email}`} style={{ color: '#8cc6ed' }}>
+            {p.email}
+          </a>
+        )}
+      </div>
+      <div className="chips">
+        {p.ranking.slice(0, 5).map((t, i) => (
+          <ThemeChip key={t} name={t} rank={i + 1} />
+        ))}
+      </div>
+      <div style={{ color: '#cfe0f3' }}>
+        Shares at least one top-five theme with <strong style={{ color: '#fff' }}>{connections}</strong> {connections === 1 ? 'colleague' : 'colleagues'}.
+      </div>
+    </div>
+  );
+}
+
+function ThemeDetail({ name, people }: { name: string; people: Person[] }) {
+  const t = findTheme(name)!;
+  const holders = people.filter((p) => p.ranking.slice(0, 5).includes(name));
+  return (
+    <div className="stack" style={{ gap: 10 }}>
+      <ThemeChip name={name} size="lg" />
+      <div style={{ color: '#e6eef8' }}>{t.blurb}</div>
+      <div style={{ color: '#cfe0f3' }}>
+        <strong style={{ color: '#fff' }}>{holders.length}</strong> {holders.length === 1 ? 'person has' : 'people have'} this in their top five
+        {holders.length ? `: ${holders.slice(0, 8).map((h) => h.name.split(' ')[0]).join(', ')}${holders.length > 8 ? '…' : ''}` : '.'}
+      </div>
+      <Link href={`/hub?view=theme&theme=${encodeURIComponent(name)}`} style={{ color: '#8cc6ed', fontWeight: 700 }}>
+        Open in the hub
+      </Link>
+    </div>
+  );
+}

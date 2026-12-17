@@ -1,0 +1,168 @@
+.panel {
+  position: relative;
+  border-radius: 40px !important;
+  background: radial-gradient(110% 90% at 50% 40%, rgba(14, 36, 72, 0.96), rgba(4, 12, 26, 0.98)) !important;
+  min-height: 78vh;
+  overflow: hidden;
+}
+.svg {
+  display: block;
+  width: 100%;
+  height: min(86vh, 1100px);
+  touch-action: none;
+  cursor: grab;
+}
+.svg:active {
+  cursor: grabbing;
+}
+.toolbar {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  right: 20px;
+  z-index: 3;
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.segment {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+.segBtn {
+  position: relative;
+  min-height: 46px;
+  padding: 0 20px;
+  border: 0;
+  background: transparent;
+  color: #d4e2f2;
+  font: inherit;
+  font-weight: 700;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.segBtn > span:not(.segPill) {
+  position: relative;
+  z-index: 1;
+}
+.segOn {
+  color: var(--navy);
+}
+.segPill {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #fff;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  color: #d4e2f2;
+  flex: 1 1 240px;
+  max-width: 380px;
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  color: #fff;
+  font: inherit;
+  font-size: 1.05rem;
+}
+.search input::placeholder {
+  color: rgba(212, 226, 242, 0.6);
+}
+.search input:focus {
+  outline: none;
+}
+.search:focus-within {
+  box-shadow: inset 0 0 0 2px var(--sky);
+}
+.zoom {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.zoom button {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+}
+.zoom button:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+.detail {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  z-index: 3;
+  width: min(400px, calc(100% - 40px));
+  padding: 22px;
+  border-radius: 26px;
+  background: rgba(16, 34, 64, 0.72);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.7);
+}
+.legend {
+  position: absolute;
+  left: 24px;
+  bottom: 22px;
+  z-index: 2;
+  display: grid;
+  gap: 8px;
+  color: #d4e2f2;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.legend i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+@media (max-width: 760px) {
+  .legend {
+    display: none;
+  }
+  .detail {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    margin: 0 16px 16px;
+    width: auto;
+  }
+  .zoom {
+    margin-left: 0;
+  }
+}
