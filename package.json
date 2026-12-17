@@ -1,0 +1,39 @@
+{
+  "name": "phoenixdx-strengths-hub",
+  "version": "0.1.0",
+  "description": "PhoenixDX Strengths Hub",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "seed:demo": "node scripts/seed-demo.mjs",
+    "reset:demo": "node scripts/seed-demo.mjs --clear"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "better-sqlite3": "^13.2.0",
+    "d3-force": "^3.0.1",
+    "jose": "^6.3.1",
+    "lucide-react": "^1.93.0",
+    "motion": "^15.0.3",
+    "next": "^15.5.31",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "unpdf": "^3.1.0"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/d3-force": "^3.0.10",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "5.9",
+    "vitest": "^5.1.2"
+  },
+  "private": true
+}
