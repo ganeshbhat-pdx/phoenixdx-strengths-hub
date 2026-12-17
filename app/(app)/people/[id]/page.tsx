@@ -19,7 +19,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   if (!row) notFound();
   const people = (await listPeople());
   const p = people.find((x) => x.id === row.id)!;
-  const canEdit = row.user_id === user.id || user.isAdmin;
+  const canEdit = row.userId === user.id || user.isAdmin;
   const mix = personDomainMix(p);
   const similar = mostSimilarTo(p, people, 4);
 

@@ -1,13 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { SESSION_COOKIE, verifySession } from '@/lib/session';
+import { SESSION_COOKIE } from '@/lib/session-cookie';
 
-const PUBLIC = ['/login', '/api/auth/login', '/api/auth/register'];
+// A quick gate: no session cookie, no page. The cookie itself is verified on the server
+// for every page and API call (lib/auth.ts), since Firebase's check needs the Node runtime.
+const PUBLIC = ['/login', '/api/auth/session'];
 
-export async function middleware(req: NextRequest) {
+export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  if (PUBLIC.includes(pathname)) return NextResponse.next();
-  const ok = await verifySession(req.cookies.get(SESSION_COOKIE)?.value);
-  if (ok) return NextResponse.next();
+  if (PUBLIC.includes(pathname) || req.cookies.get(SESSION_COOKIE)?.value) return NextResponse.next();
   if (pathname.startsWith('/api/')) return NextResponse.json({ error: 'Please sign in.' }, { status: 401 });
   const url = req.nextUrl.clone();
   url.pathname = '/login';

@@ -1,33 +1,24 @@
 // Fills the hub with ~40 fictional people so you can see it working.
-// Usage: npm run seed:demo        (adds demo people and a demo login)
-//        npm run reset:demo       (removes the demo people and the demo login only)
-// Needs DATABASE_URL.
-// Everyone here is made up and uses @example.com addresses. Don't seed a live company hub.
-import postgres from 'postgres';
-import bcrypt from 'bcryptjs';
+// Usage (with the Firebase emulators running, see README):
+//   npm run seed:demo     adds 40 demo people
+//   npm run reset:demo    removes them again
+// Everyone here is made up and uses @example.com addresses.
+import { initializeApp } from 'firebase-admin/app';
+import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 
-const url = process.env.DATABASE_URL;
-if (!url) {
-  console.error('Set DATABASE_URL first (see .env.example).');
+// Only ever against the local emulators, never the live company hub.
+if (!process.env.FIRESTORE_EMULATOR_HOST) {
+  console.error('Refusing to seed without FIRESTORE_EMULATOR_HOST. Start the emulators first (see README).');
   process.exit(1);
 }
-const sql = postgres(url, { ssl: /@(localhost|127\.0\.0\.1)[:/]/.test(url) ? false : 'require', prepare: !/:6543\//.test(url), onnotice: () => {} });
+const db = getFirestore(initializeApp({ projectId: process.env.GCLOUD_PROJECT ?? 'demo-strengths-hub' }));
 
-// Same tables as lib/db.ts creates (kept in step by hand).
-await sql.unsafe(`
-  CREATE TABLE IF NOT EXISTS users (id SERIAL PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL, password_hash TEXT NOT NULL,
-    is_admin BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
-  CREATE TABLE IF NOT EXISTS employees (id SERIAL PRIMARY KEY, user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE SET NULL,
-    name TEXT NOT NULL, email TEXT NOT NULL DEFAULT '', role TEXT NOT NULL DEFAULT '', team TEXT NOT NULL DEFAULT '', test_date TEXT,
-    ranking JSONB NOT NULL, report_file TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
-  ALTER TABLE users ENABLE ROW LEVEL SECURITY;
-  ALTER TABLE employees ENABLE ROW LEVEL SECURITY;
-`);
-await sql`DELETE FROM employees WHERE email LIKE '%@example.com'`;
-await sql`DELETE FROM users WHERE email LIKE '%@example.com'`;
+const demo = await db.collection('employees').get();
+const batch0 = db.batch();
+for (const d of demo.docs) if (String(d.get('email')).endsWith('@example.com')) batch0.delete(d.ref);
+await batch0.commit();
 if (process.argv.includes('--clear')) {
-  console.log('Removed demo people and the demo login.');
-  await sql.end();
+  console.log('Removed demo people.');
   process.exit(0);
 }
 
@@ -63,6 +54,9 @@ function ranking(bias) {
 }
 
 const used = new Set();
+const counters = db.collection('meta').doc('counters');
+let next = ((await counters.get()).get('employees') ?? 0) + 1;
+const batch = db.batch();
 for (let i = 0; i < FIRST.length; i++) {
   const t = TEAMS[i % TEAMS.length];
   const first = FIRST[i];
@@ -72,12 +66,14 @@ for (let i = 0; i < FIRST.length; i++) {
   const role = t.roles[Math.floor(rnd() * t.roles.length)];
   const day = new Date(Date.UTC(2023, 0, 1) + Math.floor(rnd() * 1400) * 86400000).toISOString().slice(0, 10);
   const r = ranking(t.bias);
-  const ranking_ = rnd() < 0.15 ? r.slice(0, 5) : r;
-  await sql`INSERT INTO employees (name, email, role, team, test_date, ranking)
-    VALUES (${`${first} ${last}`}, ${`${first}.${last}@example.com`.toLowerCase()}, ${role}, ${t.team}, ${day}, ${sql.json(ranking_)})`;
+  const id = next++;
+  batch.set(db.collection('employees').doc(String(id)), {
+    id, userId: null, name: `${first} ${last}`, email: `${first}.${last}@example.com`.toLowerCase(), role, team: t.team,
+    testDate: day, ranking: rnd() < 0.15 ? r.slice(0, 5) : r, reportFile: null,
+    createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+  });
 }
 
-const hash = bcrypt.hashSync('strengths-demo', 10);
-await sql`INSERT INTO users (email, name, password_hash, is_admin) VALUES ('demo@example.com', 'Demo Viewer', ${hash}, TRUE)`;
-console.log(`Added ${FIRST.length} demo people. Sign in as demo@example.com / strengths-demo`);
-await sql.end();
+batch.set(counters, { employees: next - 1 }, { merge: true });
+await batch.commit();
+console.log(`Added ${FIRST.length} demo people.`);

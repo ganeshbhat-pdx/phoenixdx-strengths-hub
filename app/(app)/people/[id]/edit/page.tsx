@@ -8,7 +8,7 @@ export default async function EditProfilePage({ params }: { params: Promise<{ id
   const user = await requireUser();
   const row = await getEmployee(Number((await params).id));
   if (!row) notFound();
-  if (row.user_id !== user.id && !user.isAdmin) redirect(`/people/${row.id}`);
+  if (row.userId !== user.id && !user.isAdmin) redirect(`/people/${row.id}`);
   const e = toEmployee(row);
   const people = (await listPeople());
   const teams = [...new Set(people.map((p) => p.team).filter(Boolean))].sort();
@@ -17,7 +17,7 @@ export default async function EditProfilePage({ params }: { params: Promise<{ id
     <div className="stack" style={{ gap: 28, maxWidth: 940, margin: '0 auto' }}>
       <div className="stack" style={{ gap: 8 }}>
         <span className="eyebrow">Edit profile</span>
-        <h1>{row.user_id === user.id ? 'Update your strengths' : `Update ${e.name}`}</h1>
+        <h1>{row.userId === user.id ? 'Update your strengths' : `Update ${e.name}`}</h1>
       </div>
       <ProfileForm
         mode="edit"

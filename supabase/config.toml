@@ -1,9 +1,0 @@
-# Supabase project settings, kept in the repo so changes are tracked.
-# Hosted project: strengths-hub (ref llzpixifmicisdcdsnfu, Sydney). Only the keys below differ from Supabase's defaults.
-project_id = "strengths-hub"
-
-[storage.buckets.reports]
-# Uploaded CliftonStrengths reports. Private: only the hub's server can read them.
-public = false
-file_size_limit = "15MiB"
-allowed_mime_types = ["application/pdf"]

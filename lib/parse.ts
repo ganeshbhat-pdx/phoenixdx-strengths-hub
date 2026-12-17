@@ -65,7 +65,8 @@ export function parseReportText(text: string): ParsedReport {
 /** Extracts the ranked themes from a CliftonStrengths PDF report. */
 export async function parseReportPdf(bytes: Uint8Array): Promise<ParsedReport> {
   const { extractText, getDocumentProxy } = await import('unpdf');
-  const pdf = await getDocumentProxy(bytes);
+  // pdf.js takes ownership of (detaches) the buffer it's given, so hand it a copy and keep the caller's bytes intact.
+  const pdf = await getDocumentProxy(new Uint8Array(bytes));
   const pages = Math.min(pdf.numPages, 4);
   const { text } = await extractText(pdf, { mergePages: false });
   const first = (text as string[]).slice(0, pages).join('\n');

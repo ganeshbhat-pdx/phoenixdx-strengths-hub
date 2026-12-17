@@ -46,7 +46,10 @@ describe('parseReportText', () => {
 const sample = process.env.SAMPLE_REPORT;
 describe.skipIf(!sample || !fs.existsSync(sample))('parseReportPdf (real report)', () => {
   it('extracts a complete ranking', async () => {
-    const r = await parseReportPdf(new Uint8Array(fs.readFileSync(sample!)));
+    const bytes = new Uint8Array(fs.readFileSync(sample!));
+    const size = bytes.byteLength;
+    const r = await parseReportPdf(bytes);
+    expect(bytes.byteLength).toBe(size); // the caller's bytes must survive parsing so they can be stored
     expect(r.ranking).toHaveLength(34);
     expect(new Set(r.ranking).size).toBe(34);
     expect(r.name).toBeTruthy();

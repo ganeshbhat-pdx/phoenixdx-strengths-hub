@@ -2,35 +2,118 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'motion/react';
+import {
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signOut,
+  updateProfile,
+  type User,
+} from 'firebase/auth';
+import { clientAuth } from '@/lib/firebase-client';
 import styles from './login.module.css';
+
+type Mode = 'signin' | 'register' | 'reset';
+
+const FRIENDLY: Record<string, string> = {
+  'auth/invalid-credential': 'That email and password don’t match an account.',
+  'auth/wrong-password': 'That email and password don’t match an account.',
+  'auth/user-not-found': 'That email and password don’t match an account.',
+  'auth/email-already-in-use': 'An account with that email already exists. Try signing in.',
+  'auth/weak-password': 'Choose a password with at least 10 characters.',
+  'auth/invalid-email': 'Enter a valid work email address.',
+  'auth/too-many-requests': 'Too many attempts. Please wait a few minutes and try again.',
+  'auth/network-request-failed': 'We couldn’t reach the sign-in service. Check your connection and try again.',
+};
+
+function friendly(e: unknown): string {
+  const code = (e as { code?: string })?.code ?? '';
+  return FRIENDLY[code] ?? (e instanceof Error && !code ? e.message : 'Something went wrong. Please try again.');
+}
 
 export default function LoginForm({ next, domains }: { next: string; domains: string[] }) {
   const router = useRouter();
-  const [mode, setMode] = useState<'signin' | 'register'>('signin');
+  const [mode, setMode] = useState<Mode>('signin');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [unverified, setUnverified] = useState<User | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const domainOk = (e: string) => !domains.length || domains.includes(e.trim().toLowerCase().split('@')[1] ?? '');
+  const workEmailMsg = `Use your work email (${domains.map((d) => '@' + d).join(' or ')}).`;
+
+  function switchMode(m: Mode) {
+    setMode(m);
+    setError('');
+    setNotice('');
+    setUnverified(null);
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError('');
-    const res = await fetch(mode === 'signin' ? '/api/auth/login' : '/api/auth/register', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email, password }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      setError(data.error ?? 'Something went wrong. Please try again.');
-      setBusy(false);
-      return;
+    setNotice('');
+    setUnverified(null);
+    try {
+      const auth = clientAuth();
+      const addr = email.trim().toLowerCase();
+      if (mode !== 'reset' && !domainOk(addr)) throw new Error(workEmailMsg);
+
+      if (mode === 'reset') {
+        await sendPasswordResetEmail(auth, addr);
+        setNotice(`If ${addr} has an account, a link to choose a new password is on its way.`);
+      } else if (mode === 'register') {
+        if (name.trim().length < 2) throw new Error('Enter your full name.');
+        if (password.length < 10) throw new Error('Choose a password with at least 10 characters.');
+        const cred = await createUserWithEmailAndPassword(auth, addr, password);
+        await updateProfile(cred.user, { displayName: name.trim() });
+        await sendEmailVerification(cred.user);
+        await signOut(auth);
+        setMode('signin');
+        setNotice(`Nearly there. We’ve emailed a link to ${addr}. Click it to confirm your address, then sign in here.`);
+      } else {
+        const cred = await signInWithEmailAndPassword(auth, addr, password);
+        await cred.user.reload();
+        if (!cred.user.emailVerified) {
+          setUnverified(cred.user);
+          throw new Error('Please confirm your email first. Check your inbox (and junk folder) for the link.');
+        }
+        const idToken = await cred.user.getIdToken(true);
+        const res = await fetch('/api/auth/session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idToken, name: cred.user.displayName }),
+        });
+        await signOut(auth);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error ?? 'Something went wrong. Please try again.');
+        router.push(next);
+        router.refresh();
+        return;
+      }
+    } catch (err) {
+      setError(friendly(err));
     }
-    router.push(next);
-    router.refresh();
+    setBusy(false);
   }
+
+  async function resend() {
+    if (!unverified) return;
+    try {
+      await sendEmailVerification(unverified);
+      setError('');
+      setNotice('We’ve sent the link again. It can take a minute to arrive.');
+    } catch (err) {
+      setError(friendly(err));
+    }
+  }
+
+  const label = mode === 'signin' ? 'Sign in' : mode === 'register' ? 'Create account' : 'Email me a reset link';
 
   return (
     <motion.div
@@ -42,27 +125,19 @@ export default function LoginForm({ next, domains }: { next: string; domains: st
       <img src="/brand/PhoenixDX_logo_negative.png" alt="PhoenixDX" className={styles.logo} />
       <div>
         <h1 className={styles.title}>Strengths Hub</h1>
-        <p className={styles.sub}>See how our talents connect across PhoenixDX.</p>
+        <p className={styles.sub}>{mode === 'reset' ? 'Choose a new password.' : 'See how our talents connect across PhoenixDX.'}</p>
       </div>
 
-      <div className={styles.segment} role="tablist" aria-label="Choose how to continue">
-        {(['signin', 'register'] as const).map((m) => (
-          <button
-            key={m}
-            role="tab"
-            type="button"
-            aria-selected={mode === m}
-            className={`${styles.segBtn} ${mode === m ? styles.segOn : ''}`}
-            onClick={() => {
-              setMode(m);
-              setError('');
-            }}
-          >
-            {mode === m && <motion.span layoutId="seg" className={styles.segPill} transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
-            <span>{m === 'signin' ? 'Sign in' : 'Create account'}</span>
-          </button>
-        ))}
-      </div>
+      {mode !== 'reset' && (
+        <div className={styles.segment} role="tablist" aria-label="Choose how to continue">
+          {(['signin', 'register'] as const).map((m) => (
+            <button key={m} role="tab" type="button" aria-selected={mode === m} className={`${styles.segBtn} ${mode === m ? styles.segOn : ''}`} onClick={() => switchMode(m)}>
+              {mode === m && <motion.span layoutId="seg" className={styles.segPill} transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
+              <span>{m === 'signin' ? 'Sign in' : 'Create account'}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       <form onSubmit={submit} className={styles.form}>
         <AnimatePresence initial={false}>
@@ -91,27 +166,49 @@ export default function LoginForm({ next, domains }: { next: string; domains: st
             required
           />
         </label>
-        <label className={styles.field}>
-          <span>Password</span>
-          <input
-            className={styles.input}
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-            minLength={mode === 'register' ? 10 : undefined}
-            required
-          />
-          {mode === 'register' && <small className={styles.hint}>At least 10 characters.</small>}
-        </label>
+        {mode !== 'reset' && (
+          <label className={styles.field}>
+            <span>Password</span>
+            <input
+              className={styles.input}
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+              minLength={mode === 'register' ? 10 : undefined}
+              required
+            />
+            {mode === 'register' && <small className={styles.hint}>At least 10 characters. We’ll email you a link to confirm your address.</small>}
+          </label>
+        )}
+        {notice && (
+          <p className={styles.notice} role="status">
+            {notice}
+          </p>
+        )}
         {error && (
           <p className={styles.error} role="alert">
             {error}
           </p>
         )}
+        {unverified && (
+          <button type="button" className="btn btn-glass" onClick={resend}>
+            Send the confirmation email again
+          </button>
+        )}
         <button className="btn btn-primary btn-lg" disabled={busy} type="submit">
-          {busy ? 'One moment…' : mode === 'signin' ? 'Sign in' : 'Create account'}
+          {busy ? 'One moment…' : label}
         </button>
+        {mode === 'signin' && (
+          <button type="button" className={styles.link} onClick={() => switchMode('reset')}>
+            Forgotten your password?
+          </button>
+        )}
+        {mode === 'reset' && (
+          <button type="button" className={styles.link} onClick={() => switchMode('signin')}>
+            Back to sign in
+          </button>
+        )}
       </form>
       <p className={styles.foot}>Internal to PhoenixDX. Only colleagues who sign in can see results.</p>
     </motion.div>
