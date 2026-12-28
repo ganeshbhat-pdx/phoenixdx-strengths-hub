@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Sparkles, Mail, RotateCcw, ChevronRight, Briefcase, Users } from 'lucide-react';
@@ -156,7 +156,8 @@ function Bubble({ p, size, ring }: { p: Person; size: number; ring?: boolean }) 
 
 function Stage({ me, match, phase, others, reduce }: { me: Person; match?: Pair; phase: Phase; others: Person[]; reduce: boolean }) {
   const found = phase === 'found' && match;
-  const spread = 170;
+  const [spread, setSpread] = useState(210);
+  useEffect(() => setSpread(window.innerWidth < 640 ? 145 : 210), []);
   return (
     <div className={styles.field}>
       {/* Orbit of colleagues while searching */}
@@ -223,23 +224,15 @@ function Stage({ me, match, phase, others, reduce }: { me: Person; match?: Pair;
           );
         })}
 
-      {/* A glowing bridge between the two bubbles */}
-      {found && (
-        <motion.div
-          className={styles.bridge}
-          style={{ width: spread * 2, background: `linear-gradient(90deg, ${themeColour(me.ranking[0])}, ${themeColour(match.b.ranking[0])})` }}
-          initial={{ scaleX: 0, opacity: 0 }}
-          animate={{ scaleX: 1, opacity: 0.75 }}
-          transition={{ duration: 0.8, delay: 0.55, ease: EASE }}
-        />
-      )}
+      {/* The two bubbles pour into each other */}
+      {found && <LiquidBridge from={themeColour(me.ranking[0])} to={themeColour(match.b.ranking[0])} spread={spread} still={reduce} />}
 
       {/* Shared-theme bubbles forming a bridge */}
       {found &&
         match.shared.map((t, i) => {
           const n = match.shared.length;
-          const x = n === 1 ? 0 : -70 + (140 / (n - 1)) * i;
-          const y = (i % 2 === 0 ? -1 : 1) * 26;
+          const x = n === 1 ? 0 : (-0.4 + (0.8 / (n - 1)) * i) * spread;
+          const y = (i % 2 === 0 ? -1 : 1) * 34;
           return (
             <motion.div
               key={t}
@@ -260,7 +253,9 @@ function Stage({ me, match, phase, others, reduce }: { me: Person; match?: Pair;
         transition={found ? { type: 'spring', stiffness: 120, damping: 14, delay: 0.2 } : { duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
       >
         <Bubble p={me} size={found ? 128 : 150} ring />
-        <span className={styles.name}>{me.name.split(' ')[0]}</span>
+        <span className={styles.name} style={{ opacity: phase === 'searching' ? 0 : 1, transition: 'opacity .3s' }}>
+          {me.name.split(' ')[0]}
+        </span>
       </motion.div>
 
       {/* Your match */}
@@ -281,7 +276,7 @@ function Stage({ me, match, phase, others, reduce }: { me: Person; match?: Pair;
         <motion.div
           className={styles.score}
           initial={{ opacity: 0, y: 30, scale: 0.6 }}
-          animate={{ opacity: 1, y: 112, scale: 1 }}
+          animate={{ opacity: 1, y: 138, scale: 1 }}
           transition={{ type: 'spring', stiffness: 200, damping: 18, delay: 1.0 }}
         >
           {percent(match.score)} strengths overlap
@@ -291,13 +286,56 @@ function Stage({ me, match, phase, others, reduce }: { me: Person; match?: Pair;
   );
 }
 
+/** Liquid that joins two bubbles: soft circles fused into one shape by a goo filter. */
+function LiquidBridge({ from, to, spread, still }: { from: string; to: string; spread: number; still: boolean }) {
+  const drops = 9;
+  return (
+    <svg className={styles.liquid} viewBox="-320 -150 640 300" aria-hidden>
+      <defs>
+        <linearGradient id="pour" gradientUnits="userSpaceOnUse" x1={-spread} x2={spread} y1={0} y2={0}>
+          <stop offset="0" stopColor={from} />
+          <stop offset="1" stopColor={to} />
+        </linearGradient>
+        <filter id="goo" x="-20%" y="-40%" width="140%" height="180%">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="13" result="b" />
+          <feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" result="goo" />
+          {/* A soft highlight along the top, so it reads as liquid */}
+          <feGaussianBlur in="goo" stdDeviation="7" result="h" />
+          <feSpecularLighting in="h" surfaceScale="7" specularConstant="0.75" specularExponent="16" lightingColor="#fff" result="s">
+            <feDistantLight azimuth={-90} elevation={48} />
+          </feSpecularLighting>
+          <feComposite in="s" in2="goo" operator="in" result="shine" />
+          <feComposite in="goo" in2="shine" operator="arithmetic" k2="1" k3="0.5" />
+        </filter>
+      </defs>
+      <g filter="url(#goo)" fill="url(#pour)">
+        <motion.circle r={70} cy={0} initial={{ cx: 0 }} animate={{ cx: -spread }} transition={{ type: 'spring', stiffness: 120, damping: 14, delay: 0.2 }} />
+        <motion.circle r={70} cy={0} initial={{ cx: spread * 1.5 }} animate={{ cx: spread }} transition={{ type: 'spring', stiffness: 110, damping: 13, delay: 0.15 }} />
+        {Array.from({ length: drops }, (_, i) => {
+          const u = (i / (drops - 1)) * 2 - 1;
+          const r = 19 + Math.abs(u) * 17;
+          return (
+            <motion.circle
+              key={i}
+              cx={u * (spread - 46)}
+              initial={{ r: 0, cy: 0 }}
+              animate={still ? { r, cy: 0 } : { r: [0, r * 1.35, r], cy: [0, Math.sin(i * 1.9) * 11, 0, -Math.sin(i * 1.9) * 11, 0] }}
+              transition={still ? { duration: 0 } : { r: { duration: 1.1, delay: 0.45 + Math.abs(u) * 0.05, ease: EASE }, cy: { duration: 4.6, delay: 0.6, repeat: Infinity, ease: 'easeInOut' } }}
+            />
+          );
+        })}
+      </g>
+    </svg>
+  );
+}
+
 function Result({ me, pair, rank, total, onNext, onAgain }: { me: Person; pair: Pair; rank: number; total: number; onNext: () => void; onAgain: () => void }) {
   const them = pair.b;
   const first = them.name.split(' ')[0];
   return (
     <GlassCard className="pad stack" style={{ gap: 24 }}>
       <div className="spread" style={{ alignItems: 'flex-start' }}>
-        <div className="row" style={{ gap: 20, flexWrap: 'nowrap' }}>
+        <div className="row wrap-sm" style={{ gap: 20, flexWrap: 'nowrap' }}>
           <Avatar name={them.name} ranking={them.ranking} size={88} />
           <div className="stack" style={{ gap: 6 }}>
             <span className="eyebrow">{rank === 0 ? 'Closest match' : `Match number ${rank + 1}`}</span>

@@ -17,7 +17,7 @@
   padding: 8px 8px 8px 18px;
   border-radius: 999px !important;
   width: min(1240px, 100%);
-  background: rgba(255, 255, 255, 0.7) !important;
+  background: rgba(255, 255, 255, 0.86) !important;
 }
 .brand {
   display: flex;

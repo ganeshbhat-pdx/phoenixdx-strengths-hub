@@ -8,8 +8,9 @@
 .svg {
   display: block;
   width: 100%;
-  height: min(86vh, 1100px);
-  touch-action: none;
+  height: min(84vh, 1100px);
+  overflow: visible;
+  touch-action: pan-y;
   cursor: grab;
 }
 .svg:active {
@@ -164,5 +165,52 @@
   }
   .zoom {
     margin-left: 0;
+  }
+}
+
+.star {
+  opacity: 0.35;
+  animation: twinkle 6s ease-in-out infinite;
+}
+@keyframes twinkle {
+  50% {
+    opacity: 0.08;
+  }
+}
+@media (min-width: 761px) {
+  .svg {
+    margin-top: 84px;
+    margin-bottom: 12px;
+  }
+}
+/* Leave room for the detail card beside the graph. */
+@media (min-width: 1100px) {
+  .svg {
+    transform: translateX(-13%);
+  }
+}
+@media (max-width: 760px) {
+  .segment {
+    width: 100%;
+  }
+  .segBtn {
+    padding: 0 8px;
+  }
+  .panel {
+    min-height: 0;
+  }
+  .toolbar {
+    position: relative;
+    inset: auto;
+    padding: 16px 16px 0;
+  }
+  .search {
+    flex: none;
+    width: 100%;
+    max-width: 100%;
+  }
+  .svg {
+    height: auto;
+    aspect-ratio: 1;
   }
 }

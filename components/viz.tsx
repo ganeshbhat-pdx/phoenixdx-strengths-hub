@@ -104,7 +104,7 @@ export function ThemeBars({ counts, total, limit = 10, linkThemes = true }: { co
           </span>
         );
         return (
-          <li key={r.theme} style={{ display: 'grid', gridTemplateColumns: 'minmax(150px, 210px) 1fr auto', gap: 16, alignItems: 'center' }}>
+          <li key={r.theme} style={{ display: 'grid', gridTemplateColumns: 'minmax(130px, 210px) minmax(0, 1fr) auto', gap: 14, alignItems: 'center' }}>
             {linkThemes ? (
               <Link href={`/hub?view=theme&theme=${encodeURIComponent(r.theme)}`} style={{ textDecoration: 'none' }}>
                 {label}
@@ -122,7 +122,7 @@ export function ThemeBars({ counts, total, limit = 10, linkThemes = true }: { co
                 style={{ background: `linear-gradient(90deg, ${t.colour}bb, ${t.colour})` }}
               />
             </div>
-            <span style={{ fontWeight: 700, color: 'var(--navy)', minWidth: 92, textAlign: 'right' }}>
+            <span style={{ fontWeight: 700, color: 'var(--navy)', minWidth: 74, textAlign: 'right' }}>
               {r.count} <span className="muted small">of {total}</span>
             </span>
           </li>

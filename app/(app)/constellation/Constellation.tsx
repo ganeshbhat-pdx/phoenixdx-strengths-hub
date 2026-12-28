@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { forceSimulation, forceLink, forceManyBody, forceCenter, forceCollide, type SimulationNodeDatum } from 'd3-force';
 import { ZoomIn, ZoomOut, Maximize2, Search } from 'lucide-react';
 import { DOMAINS, THEMES, findTheme, domain as getDomain } from '@/lib/strengths';
@@ -14,6 +14,7 @@ import styles from './constellation.module.css';
 type Layout = 'tree' | 'web';
 type Focus = { kind: 'person'; id: number } | { kind: 'theme'; name: string } | null;
 
+const SIZE = 1090;
 const R_DOMAIN = 120;
 const R_THEME = 300;
 const R_PEOPLE = 470;
@@ -21,12 +22,22 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 
 const polar = (angle: number, r: number) => ({ x: Math.cos(angle) * r, y: Math.sin(angle) * r });
 
+// A fixed scatter of faint stars, wide enough to fill the panel on a large screen.
+const STARS = Array.from({ length: 150 }, (_, i) => {
+  const f = (n: number) => {
+    const v = Math.sin((i + 1) * n) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  return { x: (f(12.9898) - 0.5) * 2600, y: (f(78.233) - 0.5) * SIZE, r: 0.8 + f(37.719) * 1.6, d: f(4.581) * 6 };
+});
+
 export default function Constellation({ people, myId }: { people: Person[]; myId: number | null }) {
   const [layout, setLayout] = useState<Layout>('tree');
   const [focus, setFocus] = useState<Focus>(myId ? { kind: 'person', id: myId } : null);
   const [hover, setHover] = useState<Focus>(null);
   const [query, setQuery] = useState('');
   const [view, setView] = useState({ k: 1, x: 0, y: 0 });
+  const reduce = useReducedMotion();
   const drag = useRef<{ x: number; y: number; vx: number; vy: number } | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
@@ -78,10 +89,23 @@ export default function Constellation({ people, myId }: { people: Person[]; myId
       .force('collide', forceCollide(34))
       .stop();
     for (let i = 0; i < 320; i++) sim.tick();
-    // Fit into the same coordinate space as the tree.
-    const maxR = Math.max(1, ...nodes.map((n) => Math.hypot(n.x ?? 0, n.y ?? 0)));
-    const s = Math.min(1.4, 520 / maxR);
-    const pos = new Map(nodes.map((n) => [n.id, { x: (n.x ?? 0) * s, y: (n.y ?? 0) * s }]));
+    // Lay the longest direction across the panel, then spread everyone out to fill the tree's space.
+    const [sxx, syy, sxy] = nodes.reduce(([a, b, c], n) => [a + n.x! ** 2, b + n.y! ** 2, c + n.x! * n.y!], [0, 0, 0]);
+    const turn = -Math.atan2(2 * sxy, sxx - syy) / 2;
+    for (const n of nodes) [n.x, n.y] = [n.x! * Math.cos(turn) - n.y! * Math.sin(turn), n.x! * Math.sin(turn) + n.y! * Math.cos(turn)];
+    const fit = (axis: 'x' | 'y', half: number) => {
+      const lo = Math.min(...nodes.map((n) => n[axis]!));
+      const hi = Math.max(...nodes.map((n) => n[axis]!));
+      for (const n of nodes) n[axis] = hi > lo ? ((n[axis]! - lo) / (hi - lo) - 0.5) * 2 * half : 0;
+    };
+    fit('x', 490);
+    fit('y', 450);
+    for (const n of nodes) n.vx = n.vy = 0;
+    const relax = forceSimulation(nodes).force('collide', forceCollide(48)).stop();
+    for (let i = 0; i < 80; i++) relax.tick();
+    fit('x', 490);
+    fit('y', 450);
+    const pos = new Map(nodes.map((n) => [n.id, { x: n.x!, y: n.y! }]));
     return { pos, links };
   }, [people]);
 
@@ -109,6 +133,8 @@ export default function Constellation({ people, myId }: { people: Person[]; myId
     setView((v) => ({ ...v, k: Math.min(4, Math.max(0.5, v.k * f)) }));
   }
   function onWheel(e: React.WheelEvent) {
+    // A plain scroll moves the page; a trackpad pinch (or Ctrl + scroll) zooms.
+    if (!e.ctrlKey) return;
     zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1);
   }
   function onDown(e: React.PointerEvent) {
@@ -120,7 +146,7 @@ export default function Constellation({ people, myId }: { people: Person[]; myId
     const d = drag.current;
     const svg = svgRef.current;
     if (!d || !svg) return;
-    const scale = 1300 / svg.getBoundingClientRect().width / view.k;
+    const scale = SIZE / Math.min(svg.getBoundingClientRect().width, svg.getBoundingClientRect().height) / view.k;
     setView((v) => ({ ...v, x: d.vx + (e.clientX - d.x) * scale, y: d.vy + (e.clientY - d.y) * scale }));
   }
   function onUp() {
@@ -191,7 +217,7 @@ export default function Constellation({ people, myId }: { people: Person[]; myId
         <svg
           ref={svgRef}
           className={styles.svg}
-          viewBox="-650 -650 1300 1300"
+          viewBox={`${-SIZE / 2} ${-SIZE / 2} ${SIZE} ${SIZE}`}
           onWheel={onWheel}
           onPointerDown={onDown}
           onPointerMove={onMove}
@@ -216,6 +242,11 @@ export default function Constellation({ people, myId }: { people: Person[]; myId
               </feMerge>
             </filter>
           </defs>
+          <g aria-hidden>
+            {STARS.map((s, i) => (
+              <circle key={i} className={styles.star} style={{ animationDelay: `${-s.d}s` }} cx={s.x} cy={s.y} r={s.r} fill="#cfe4ff" />
+            ))}
+          </g>
           <motion.g animate={{ x: view.x, y: view.y, scale: view.k }} transition={{ type: 'spring', stiffness: 220, damping: 30 }}>
             <AnimatePresence mode="wait">
               {layout === 'tree' ? (
@@ -271,6 +302,22 @@ export default function Constellation({ people, myId }: { people: Person[]; myId
                       );
                     });
                   })}
+                  {/* Light travelling along the focused person's branches */}
+                  {!reduce &&
+                    activePerson &&
+                    activePerson.ranking.slice(0, 5).map((t, i) => {
+                      const pp = tree.personPos.get(activePerson.id)!;
+                      const tp = tree.themePos.get(t)!;
+                      return (
+                        <circle key={`${activePerson.id}-${t}`} r={6 - i * 0.5} fill="#fff" stroke="#fff" strokeOpacity={0.25} strokeWidth={7}>
+                          <animateMotion
+                            dur={`${2 + i * 0.3}s`}
+                            repeatCount="indefinite"
+                            path={`M${pp.x},${pp.y} Q${(pp.x + tp.x) * 0.36},${(pp.y + tp.y) * 0.36} ${tp.x},${tp.y}`}
+                          />
+                        </circle>
+                      );
+                    })}
                   {/* Theme nodes */}
                   {THEMES.map((t, i) => {
                     const tp = tree.themePos.get(t.name)!;
@@ -357,7 +404,7 @@ export default function Constellation({ people, myId }: { people: Person[]; myId
               const lead = getDomain(leadDomain(p));
               const on = !lit || lit.has(p.id);
               const isFocus = active?.kind === 'person' && active.id === p.id;
-              const r = isFocus ? 30 : 22;
+              const r = isFocus ? 32 : 25;
               return (
                 <motion.g
                   key={p.id}
@@ -389,23 +436,26 @@ export default function Constellation({ people, myId }: { people: Person[]; myId
         </svg>
 
         {/* Detail card */}
-        <AnimatePresence>
-          {active && (
+        <AnimatePresence mode="popLayout" initial={false}>
             <motion.div
-              key={active.kind === 'person' ? `p${active.id}` : `t${active.name}`}
+              key={!active ? 'all' : active.kind === 'person' ? `p${active.id}` : `t${active.name}`}
               className={styles.detail}
               initial={{ opacity: 0, y: 16, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 10 }}
               transition={{ duration: 0.3, ease: EASE }}
             >
-              {active.kind === 'person' && activePerson ? (
+              {active?.kind === 'person' && activePerson ? (
                 <PersonDetail p={activePerson} people={people} />
-              ) : active.kind === 'theme' ? (
+              ) : active?.kind === 'theme' ? (
                 <ThemeDetail name={active.name} people={people} />
-              ) : null}
+              ) : (
+                <div className="stack" style={{ gap: 6, color: '#cfe0f3' }}>
+                  <strong style={{ color: '#fff', fontSize: '1.2rem' }}>{people.length} people, 34 themes</strong>
+                  Choose any bubble to light up its connections.
+                </div>
+              )}
             </motion.div>
-          )}
         </AnimatePresence>
 
         <div className={styles.legend}>
@@ -421,7 +471,7 @@ export default function Constellation({ people, myId }: { people: Person[]; myId
         {layout === 'tree'
           ? 'Each person sits on the outer ring and sends a branch to each of their top five themes. People with the same number one theme sit side by side.'
           : 'People are linked when they share two or more top-five themes. Thicker lines mean more in common.'}{' '}
-        Hover or tap anyone to light up their connections. Scroll or use the buttons to zoom, and drag to move around.
+        Hover or tap anyone to light up their connections. Use the buttons to zoom, and drag to move around.
       </p>
     </div>
   );

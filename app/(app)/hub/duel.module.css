@@ -1,0 +1,65 @@
+.duel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 32px;
+  align-items: center;
+}
+.side,
+.middle,
+.adds {
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+  text-align: center;
+}
+.side {
+  align-self: start;
+}
+.side label {
+  text-align: left;
+}
+.adds {
+  gap: 10px;
+}
+.dom {
+  width: 100%;
+  display: grid;
+  gap: 4px;
+}
+.domName {
+  font-weight: 700;
+  color: var(--navy);
+  font-size: 0.95rem;
+}
+.wings {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr) 48px;
+  gap: 3px;
+  align-items: center;
+  color: var(--navy);
+}
+.wing {
+  display: flex;
+  height: 16px;
+}
+.wing i {
+  display: block;
+  height: 100%;
+}
+@media (max-width: 1080px) {
+  .duel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .middle {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+@media (max-width: 640px) {
+  .duel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .middle {
+    grid-row: auto;
+  }
+}

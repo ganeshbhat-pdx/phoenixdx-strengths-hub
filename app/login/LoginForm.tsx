@@ -32,12 +32,12 @@ function friendly(e: unknown): string {
   return FRIENDLY[code] ?? (e instanceof Error && !code ? e.message : 'Something went wrong. Please try again.');
 }
 
-export default function LoginForm({ next, domains }: { next: string; domains: string[] }) {
+export default function LoginForm({ next, domains, demo }: { next: string; domains: string[]; demo?: { name: string; email: string } }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>('signin');
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [name, setName] = useState(demo?.name ?? '');
+  const [email, setEmail] = useState(demo?.email ?? '');
+  const [password, setPassword] = useState(demo ? 'demo-only-password' : '');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [unverified, setUnverified] = useState<User | null>(null);
@@ -66,7 +66,7 @@ export default function LoginForm({ next, domains }: { next: string; domains: st
 
       if (mode === 'reset') {
         await sendPasswordResetEmail(auth, addr);
-        setNotice(`If ${addr} has an account, a link to choose a new password is on its way.`);
+        setNotice(demo ? 'The live site would now email a reset link. For this demo, go back and sign in.' : `If ${addr} has an account, a link to choose a new password is on its way.`);
       } else if (mode === 'register') {
         if (name.trim().length < 2) throw new Error('Enter your full name.');
         if (password.length < 10) throw new Error('Choose a password with at least 10 characters.');
@@ -75,7 +75,7 @@ export default function LoginForm({ next, domains }: { next: string; domains: st
         await sendEmailVerification(cred.user);
         await signOut(auth);
         setMode('signin');
-        setNotice(`Nearly there. We’ve emailed a link to ${addr}. Click it to confirm your address, then sign in here.`);
+        setNotice(demo ? 'The live site would now email a link to confirm your address. For this demo, just sign in.' : `Nearly there. We’ve emailed a link to ${addr}. Click it to confirm your address, then sign in here.`);
       } else {
         const cred = await signInWithEmailAndPassword(auth, addr, password);
         await cred.user.reload();
@@ -174,6 +174,7 @@ export default function LoginForm({ next, domains }: { next: string; domains: st
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              readOnly={!!demo}
               autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
               minLength={mode === 'register' ? 10 : undefined}
               required
@@ -210,7 +211,7 @@ export default function LoginForm({ next, domains }: { next: string; domains: st
           </button>
         )}
       </form>
-      <p className={styles.foot}>Internal to PhoenixDX. Only colleagues who sign in can see results.</p>
+      <p className={styles.foot}>{demo ? 'Demo sign-in, already filled in. Nothing is checked or sent, and everyone inside is made up.' : 'Internal to PhoenixDX. Only colleagues who sign in can see results.'}</p>
     </motion.div>
   );
 }

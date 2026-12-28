@@ -95,3 +95,7 @@ See [CHANGELOG.md](CHANGELOG.md). Add an entry under **Unreleased** with every c
 ---
 
 CliftonStrengths® and the 34 theme names are trademarks of Gallup, Inc. This internal tool is not affiliated with or endorsed by Gallup. Theme descriptions in the app are short summaries written for this hub.
+
+## Standalone demo
+
+`npm run demo:build` writes `demo/dist/index.html`: the whole site in one file, filled with made-up people. Open it in any browser. It uses the real screens and report reader; only sign-in and saving are replaced (see `demo/`), and nothing leaves the browser.

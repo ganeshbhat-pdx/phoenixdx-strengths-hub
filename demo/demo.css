@@ -1,0 +1,60 @@
+:root {
+  color-scheme: light;
+}
+body {
+  overflow-x: clip;
+}
+.guide {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  z-index: 60;
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+.guide-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  background: var(--navy);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 16px 34px -14px rgba(5, 19, 39, 0.8);
+}
+.guide-panel {
+  width: min(340px, calc(100vw - 40px));
+  padding: 22px;
+  display: grid;
+  gap: 14px;
+  border-radius: 26px;
+  background: #fff;
+  box-shadow: 0 30px 70px -24px rgba(5, 19, 39, 0.55), 0 0 0 1px rgba(5, 19, 39, 0.08);
+  transform-origin: 0 100%;
+}
+.guide-panel p {
+  font-size: 0.9rem;
+}
+.guide-panel ol {
+  margin: 0;
+  padding: 0 0 0 22px;
+}
+.guide-panel li {
+  padding: 2px 0;
+}
+.guide-panel li a {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  font-weight: 700;
+  color: var(--navy);
+}
+.footer {
+  padding-bottom: 96px;
+}

@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "seed:demo": "FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 node scripts/seed-demo.mjs",
     "reset:demo": "FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 node scripts/seed-demo.mjs --clear",
-    "emulators": "firebase emulators:start --only auth,firestore,storage --project demo-strengths-hub"
+    "emulators": "firebase emulators:start --only auth,firestore,storage --project demo-strengths-hub",
+    "demo:build": "vite build --config demo/vite.config.mts"
   },
   "license": "UNLICENSED",
   "dependencies": {
@@ -31,6 +32,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "typescript": "5.9",
+    "vite": "^8.4.4",
     "vitest": "^5.1.2"
   },
   "private": true,

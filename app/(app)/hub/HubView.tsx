@@ -15,6 +15,8 @@ import {
   themeCounts,
   type Person,
 } from '@/lib/stats';
+import { replaceUrl } from '@/lib/url';
+import TeamDuel from './TeamDuel';
 import GlassCard from '@/components/GlassCard';
 import ThemeChip from '@/components/ThemeChip';
 import Avatar from '@/components/Avatar';
@@ -40,12 +42,22 @@ export default function HubView({ people, initial }: { people: Person[]; initial
   const [domainId, setDomainId] = useState<DomainId>((DOMAINS.find((d) => d.id === initial.domain)?.id ?? 'influencing') as DomainId);
   const [depth, setDepth] = useState<5 | 10>(5);
 
+  // Follow links that open another view while the hub is already showing.
+  useEffect(() => {
+    const v = VIEWS.find((x) => x.id === initial.view)?.id;
+    if (v) setView(v);
+    const t = findTheme(initial.theme ?? '');
+    if (t) setThemeName(t.name);
+    const d = DOMAINS.find((x) => x.id === initial.domain);
+    if (d) setDomainId(d.id);
+  }, [initial]);
+
   // Keep the address bar in step so a view can be bookmarked or shared.
   useEffect(() => {
     const q = new URLSearchParams({ view });
     if (view === 'theme') q.set('theme', themeName);
     if (view === 'domain') q.set('domain', domainId);
-    window.history.replaceState(null, '', `/hub?${q}`);
+    replaceUrl(`/hub?${q}`);
   }, [view, themeName, domainId]);
 
   return (
@@ -56,7 +68,7 @@ export default function HubView({ people, initial }: { people: Person[]; initial
         <p className="lede">Pick a view to see how themes spread across PhoenixDX. Everything updates as people add results.</p>
       </div>
 
-      <GlassCard className="pad-sm" style={{ position: 'sticky', top: 92, zIndex: 20, background: 'rgba(255,255,255,.78)' }}>
+      <GlassCard className="pad-sm unstick-sm" style={{ position: 'sticky', top: 92, zIndex: 20, background: 'rgba(255,255,255,.9)' }}>
         <div className="row" style={{ alignItems: 'end' }}>
           <label className="field" style={{ flex: '2 1 320px' }}>
             <span>View</span>
@@ -157,7 +169,7 @@ function CompanyView({ people, depth }: { people: Person[]; depth: number }) {
   const absent = counts.filter((c) => c.count === 0);
   return (
     <>
-      <div className="grid-2" style={{ gridTemplateColumns: '1fr 1.4fr' }}>
+      <div className="grid-2 wide-right">
         <GlassCard className="pad stack" style={{ justifyItems: 'center' }}>
           <h2 style={{ justifySelf: 'start' }}>Domain balance</h2>
           <DomainRing mix={mix} size={250} label="Company leads with" />
@@ -205,7 +217,7 @@ function CompanyView({ people, depth }: { people: Person[]; depth: number }) {
               ))}
             </div>
           ) : (
-            <p>Every theme is represented. 🎉</p>
+            <p>Every theme is represented.</p>
           )}
           <p className="small muted">This changes as more people add their results.</p>
         </GlassCard>
@@ -219,12 +231,13 @@ function CompareView({ people, by }: { people: Person[]; by: 'team' | 'role' }) 
   const word = by === 'team' ? 'team' : 'role';
   return (
     <>
+      <TeamDuel groups={groups} word={word} />
       <GlassCard className="pad stack">
         <h2>Theme map by {word}</h2>
         <p className="muted">Each dot shows how many people in the {word} hold that theme in their top five. Bigger, stronger dots mean more people.</p>
         <Heatmap groups={groups} />
       </GlassCard>
-      <div className="cards" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(380px, 1fr))' }}>
+      <div className="cards" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(380px, 100%), 1fr))' }}>
         {[...groups.entries()].map(([name, members]) => {
           const sig = signatureThemes(members, people, 5, 4);
           return (
@@ -467,10 +480,10 @@ function PairsView({ people }: { people: Person[] }) {
   return (
     <>
       <p className="muted">People whose strongest themes overlap the most. Great for pairing up, mentoring or simply a coffee.</p>
-      <div className="cards" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(420px, 1fr))' }}>
+      <div className="cards" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(420px, 100%), 1fr))' }}>
         {pairs.map((pr) => (
           <GlassCard key={`${pr.a.id}-${pr.b.id}`} interactive className="pad-sm stack" style={{ gap: 14 }}>
-            <div className="row" style={{ flexWrap: 'nowrap', justifyContent: 'space-between' }}>
+            <div className="row wrap-sm" style={{ flexWrap: 'nowrap', justifyContent: 'space-between' }}>
               <PersonLine p={pr.a} sub={pr.a.role} />
               <span style={{ fontWeight: 800, fontSize: '1.4rem', color: 'var(--navy)', padding: '0 8px' }}>{percent(pr.score)}</span>
               <div style={{ flex: 1 }}>

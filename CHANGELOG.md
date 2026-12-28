@@ -5,6 +5,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Standalone demo** (`npm run demo:build`): the whole site in one HTML file, using the real screens and report reader with 40 made-up people. It needs no server, Firebase or sign-up.
+- Home opens on a turning globe of everyone in the hub, joined where they share themes. Point to a bubble to see who it is, or click to open their profile.
+- "Two teams, side by side" (and by role) in the hub: a 34-petal strengths bloom for each, their domain mix, what both bring and what each adds. Profiles show a personal bloom.
+
+### Changed
+- The match animation pours the two bubbles into each other as liquid.
+- The constellation is larger, shows light moving along the chosen person's branches, and keeps its details beside the graph. The people web spreads across the whole panel. Scrolling moves the page instead of zooming.
+- Removing a profile asks for confirmation on the page.
+- The demo people moved to `scripts/demo-people.mjs`, shared by the seed script and the standalone demo. The people themselves are unchanged.
+
+### Fixed
+- Links to a theme from inside the hub now open that theme.
+- Several screens ran off the side on phones.
+
 ## [0.3.0] - 2026-12-17
 
 ### Changed

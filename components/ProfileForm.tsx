@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'motion/react';
-import { UploadCloud, FileCheck2, ListOrdered, Trash2 } from 'lucide-react';
+import { UploadCloud, FileCheck2, FileText, ListOrdered, Trash2 } from 'lucide-react';
 import { THEMES, findTheme } from '@/lib/strengths';
 import GlassCard from './GlassCard';
 import ThemeChip from './ThemeChip';
@@ -24,11 +24,13 @@ interface Props {
   teams: string[];
   roles: string[];
   hasReport?: boolean;
+  /** Demo only: supplies a made-up report so the upload can be shown without a real one. */
+  sampleReport?: () => File;
 }
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-export default function ProfileForm({ mode, employeeId, initial, onBehalf, teams, roles, hasReport }: Props) {
+export default function ProfileForm({ mode, employeeId, initial, onBehalf, teams, roles, hasReport, sampleReport }: Props) {
   const router = useRouter();
   const [v, setV] = useState<ProfileValues>(initial);
   const [file, setFile] = useState<File | null>(null);
@@ -39,6 +41,7 @@ export default function ProfileForm({ mode, employeeId, initial, onBehalf, teams
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const set = (k: keyof ProfileValues) => (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value });
 
@@ -114,7 +117,6 @@ export default function ProfileForm({ mode, employeeId, initial, onBehalf, teams
 
   async function remove() {
     if (!employeeId) return;
-    if (!confirm('Remove this profile and its report from the hub? This can’t be undone.')) return;
     const res = await fetch(`/api/employees/${employeeId}`, { method: 'DELETE' });
     if (res.ok) {
       router.push('/directory');
@@ -177,6 +179,15 @@ export default function ProfileForm({ mode, employeeId, initial, onBehalf, teams
             </div>
             <input ref={input} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => pick(e.target.files?.[0])} />
           </motion.div>
+        )}
+
+        {!manual && sampleReport && !file && (
+          <div className="row">
+            <button type="button" className="btn btn-navy" onClick={() => pick(sampleReport())}>
+              <FileText size={20} aria-hidden /> Use a sample report
+            </button>
+            <span className="muted">A made-up PDF, read the same way as a real one.</span>
+          </div>
         )}
 
         {manual && (
@@ -273,9 +284,21 @@ export default function ProfileForm({ mode, employeeId, initial, onBehalf, teams
 
       <div className="spread">
         {mode === 'edit' ? (
-          <button type="button" className="btn btn-danger" onClick={remove}>
-            <Trash2 size={18} aria-hidden /> Remove profile
-          </button>
+          confirming ? (
+            <div className="row" role="alertdialog" aria-label="Remove profile">
+              <strong style={{ color: 'var(--navy)' }}>Remove this profile and its report? This can’t be undone.</strong>
+              <button type="button" className="btn btn-danger" onClick={remove}>
+                Yes, remove it
+              </button>
+              <button type="button" className="btn btn-glass" onClick={() => setConfirming(false)}>
+                Keep it
+              </button>
+            </div>
+          ) : (
+            <button type="button" className="btn btn-danger" onClick={() => setConfirming(true)}>
+              <Trash2 size={18} aria-hidden /> Remove profile
+            </button>
+          )
         ) : (
           <span className="muted small">Your report is visible only to colleagues who sign in.</span>
         )}

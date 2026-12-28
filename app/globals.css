@@ -75,6 +75,9 @@ p {
 a {
   color: var(--link);
 }
+a {
+  overflow-wrap: anywhere;
+}
 a:hover {
   text-decoration-thickness: 2px;
 }
@@ -108,6 +111,7 @@ a:hover {
 }
 .stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
 }
 .row {
@@ -140,13 +144,19 @@ a:hover {
 }
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
   gap: 22px;
+}
+.wide-left {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+}
+.wide-right {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
 }
 @media (max-width: 980px) {
   .grid-2,
   .grid-3 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .grid-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -161,7 +171,17 @@ a:hover {
     width: min(1240px, 100% - 24px);
   }
   .cards {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .glass.pad {
+    padding: 22px;
+  }
+  .wrap-sm {
+    flex-wrap: wrap !important;
+  }
+  .unstick-sm {
+    position: relative !important;
+    top: auto !important;
   }
 }
 
