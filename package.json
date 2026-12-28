@@ -9,7 +9,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "seed:demo": "node --env-file-if-exists=.env.local scripts/seed-demo.mjs",
-    "reset:demo": "node --env-file-if-exists=.env.local scripts/seed-demo.mjs --clear"
+    "reset:demo": "node --env-file-if-exists=.env.local scripts/seed-demo.mjs --clear",
+    "build:plugin": "node plugin/dashboard-src/build.mjs"
   },
   "license": "UNLICENSED",
   "dependencies": {
@@ -31,6 +32,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
     "typescript": "5.9",
     "vitest": "^5.1.2"
   },

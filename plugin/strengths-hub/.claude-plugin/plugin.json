@@ -1,0 +1,8 @@
+{
+  "name": "strengths-hub",
+  "displayName": "PhoenixDX Strengths Hub",
+  "version": "0.1.0",
+  "description": "Ask questions about our CliftonStrengths results and build live dashboards from the Strengths folder in Google Drive.",
+  "author": { "name": "PhoenixDX" },
+  "keywords": ["cliftonstrengths", "people", "dashboard", "google-drive"]
+}

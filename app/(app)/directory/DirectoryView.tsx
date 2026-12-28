@@ -182,7 +182,7 @@ function PersonCard({ p, mine }: { p: Person; mine: boolean }) {
           View profile
         </Link>
         {p.hasReport && (
-          <a href={`/api/employees/${p.id}/report`} target="_blank" rel="noopener" className="btn btn-glass">
+          <a href={p.reportUrl ?? `/api/employees/${p.id}/report`} target="_blank" rel="noopener" className="btn btn-glass">
             <FileText size={18} aria-hidden /> Report
           </a>
         )}

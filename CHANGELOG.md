@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- Claude plugin version of the hub (`plugin/`): ask questions in a chat, publish the hub or a new dashboard as a live page, and add new reports. Results stay in a Google Drive folder that each viewer reads through their own Drive connector.
+- "Ask" and "My dashboard" pages in the plugin's hub, and a demo mode with a simulated Drive folder and the same made-up people as `npm run seed:demo`.
+- `npm run build:plugin` builds the plugin's page from the website's own components.
+
+## [Unreleased]
+
 ## [0.2.0] - 2026-12-17
 
 ### Added
