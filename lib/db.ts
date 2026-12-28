@@ -6,14 +6,13 @@ import { firestore } from './firebase-admin';
 //   users/{uid}         accounts (uid from Firebase Authentication)
 //   employees/{id}      profiles; id is a small number so links stay short (/people/12)
 //   meta/counters       the next profile number
-//   meta/access         emails given HR access from inside the hub
+//   meta/access         emails made admin from inside the hub
 // Security rules deny all browser access (firestore.rules): only this server reads and writes.
 
 export interface UserDoc {
   id: string;
   email: string;
   name: string;
-  isAdmin: boolean;
 }
 
 export interface EmployeeDoc {
@@ -86,7 +85,7 @@ function asEmployee(data: FirebaseFirestore.DocumentData): EmployeeDoc {
 }
 
 export function toEmployee(r: EmployeeDoc): Employee {
-  // Earlier results stay out of the shared list: only their owner and HR see them.
+  // Earlier results stay out of the shared list: only their owner and admins see them.
   const { reportFile, photoFile, history: _history, ...rest } = r;
   // The file name changes with every new photo, so browsers never show an old one.
   return { ...rest, hasReport: !!reportFile, photo: photoFile ? `/api/employees/${r.id}/photo?v=${photoFile.slice(0, 8)}` : null };
@@ -106,7 +105,7 @@ export async function getEmployee(id: number): Promise<EmployeeDoc | undefined> 
 }
 
 /**
- * The signed-in person's own card. A card HR made with their email becomes theirs the first time they sign in;
+ * The signed-in person's own card. A card an admin made with their email becomes theirs the first time they sign in;
  * that is safe because an account can only be used once its email address has been confirmed.
  */
 export async function getEmployeeForUser(user: { id: string; email: string }): Promise<EmployeeDoc | undefined> {
@@ -167,50 +166,41 @@ export async function getUserById(uid: string): Promise<UserDoc | undefined> {
   const doc = await db().collection('users').doc(uid).get();
   if (!doc.exists) return undefined;
   const d = doc.data()!;
-  return { id: doc.id, email: d.email, name: d.name, isAdmin: !!d.isAdmin };
+  return { id: doc.id, email: d.email, name: d.name };
 }
 
-/** Records the account on sign-in. The very first account becomes an admin. */
-export async function upsertUser(uid: string, email: string, name: string, admin: boolean): Promise<UserDoc> {
-  return db().runTransaction(async (tx) => {
+/** Records the account on sign-in. Signing in never makes anyone an admin. */
+export async function upsertUser(uid: string, email: string, name: string): Promise<void> {
+  await db().runTransaction(async (tx) => {
     const ref = db().collection('users').doc(uid);
-    const [doc, c] = await Promise.all([tx.get(ref), tx.get(counters())]);
-    if (doc.exists) {
-      const d = doc.data()!;
-      const user = { id: uid, email, name: d.name || name, isAdmin: !!d.isAdmin || admin };
-      tx.update(ref, { email, isAdmin: user.isAdmin, lastSignInAt: FieldValue.serverTimestamp() });
-      return user;
-    }
-    const first = !c.data()?.users;
-    const user = { id: uid, email, name, isAdmin: first || admin };
-    tx.set(counters(), { users: ((c.data()?.users as number | undefined) ?? 0) + 1 }, { merge: true });
-    tx.set(ref, { email, name, isAdmin: user.isAdmin, createdAt: FieldValue.serverTimestamp(), lastSignInAt: FieldValue.serverTimestamp() });
-    return user;
+    const doc = await tx.get(ref);
+    if (doc.exists) tx.update(ref, { email, lastSignInAt: FieldValue.serverTimestamp() });
+    else tx.set(ref, { email, name, createdAt: FieldValue.serverTimestamp(), lastSignInAt: FieldValue.serverTimestamp() });
   });
 }
 
-// ---------- Levels of access ----------
-// There are two: HR access (add, edit and remove anyone's card, and give HR access) and everyone else (their own card only).
+// ---------- Admins ----------
+// Admins add, edit and remove anyone's card, and choose other admins. Everyone else has their own card only.
+// The first admin comes from the site's private settings (ADMIN_EMAILS, see lib/auth.ts); the rest are listed here.
 
 const access = () => db().collection('meta').doc('access');
+const listed = (doc: FirebaseFirestore.DocumentSnapshot): string[] => (Array.isArray(doc.data()?.admins) ? doc.data()!.admins : []);
 
-export async function hrEmails(): Promise<string[]> {
-  const list = (await access().get()).data()?.hr;
-  return Array.isArray(list) ? list : [];
+export async function adminEmails(): Promise<string[]> {
+  return listed(await access().get());
 }
 
-/** Accounts marked as HR when they first signed in (the first account, and anyone in ADMIN_EMAILS). */
-export async function hrAccounts(): Promise<UserDoc[]> {
-  const snap = await db().collection('users').where('isAdmin', '==', true).get();
-  return snap.docs.map((d) => ({ id: d.id, email: d.get('email'), name: d.get('name'), isAdmin: true }));
-}
-
-export async function giveHrAccess(email: string): Promise<void> {
-  await access().set({ hr: FieldValue.arrayUnion(email) }, { merge: true });
-}
-
-export async function removeHrAccess(email: string): Promise<void> {
-  await access().set({ hr: FieldValue.arrayRemove(email) }, { merge: true });
-  const snap = await db().collection('users').where('email', '==', email).get();
-  await Promise.all(snap.docs.map((d) => d.ref.update({ isAdmin: false })));
+/**
+ * Makes someone an admin, or stops them being one. The person asking is checked again in the same step, and can't
+ * remove themselves, so two admins removing each other at once still leaves one.
+ */
+export async function changeAdmin(by: string, email: string, admin: boolean, fixed: string[]): Promise<boolean> {
+  return db().runTransaction(async (tx) => {
+    const now = listed(await tx.get(access()));
+    if (!now.includes(by) && !fixed.includes(by)) return false;
+    if (!admin && (email === by || fixed.includes(email))) return false;
+    const rest = now.filter((e) => e !== email);
+    tx.set(access(), { admins: admin ? [...rest, email] : rest }, { merge: true });
+    return true;
+  });
 }

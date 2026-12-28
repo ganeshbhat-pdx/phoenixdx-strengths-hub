@@ -74,3 +74,16 @@ body {
     display: inline-flex;
   }
 }
+
+.preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  margin-bottom: var(--gap);
+  padding: 10px 10px 10px 24px;
+  border-radius: 32px;
+  color: var(--navy);
+  background: #dfeafc;
+}

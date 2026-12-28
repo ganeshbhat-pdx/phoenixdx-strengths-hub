@@ -32,11 +32,11 @@ function friendly(e: unknown): string {
   return FRIENDLY[code] ?? (e instanceof Error && !code ? e.message : 'Something went wrong. Please try again.');
 }
 
-export default function LoginForm({ next, domains, demo }: { next: string; domains: string[]; demo?: { name: string; email: string; label: string; note: string }[] }) {
+export default function LoginForm({ next, domains, demo }: { next: string; domains: string[]; demo?: { name: string; email: string } }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>('signin');
-  const [name, setName] = useState(demo?.[0].name ?? '');
-  const [email, setEmail] = useState(demo?.[0].email ?? '');
+  const [name, setName] = useState(demo?.name ?? '');
+  const [email, setEmail] = useState(demo?.email ?? '');
   const [password, setPassword] = useState(demo ? 'demo-only-password' : '');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -140,18 +140,6 @@ export default function LoginForm({ next, domains, demo }: { next: string; domai
       )}
 
       <form onSubmit={submit} className={styles.form}>
-        {demo && mode === 'signin' && (
-          <fieldset className={styles.who}>
-            <legend>Try it as</legend>
-            {demo.map((d) => (
-              <label key={d.email} data-on={d.email === email || undefined}>
-                <input type="radio" name="who" checked={d.email === email} onChange={() => (setName(d.name), setEmail(d.email))} />
-                <strong>{d.label}</strong>
-                <small>{d.note}</small>
-              </label>
-            ))}
-          </fieldset>
-        )}
         <AnimatePresence initial={false}>
           {mode === 'register' && (
             <motion.label

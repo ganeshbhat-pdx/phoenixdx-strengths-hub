@@ -32,7 +32,7 @@ interface Props {
   photo?: string | null;
   /** People managing their own card: the email stays the one they signed in with. */
   lockEmail?: boolean;
-  /** HR keeps the org chart details. */
+  /** Admins keep the org chart details. */
   org?: { chapters: string[]; managers: { name: string; email: string }[] };
   /** Demo only: supplies a made-up report so the upload can be shown without a real one. */
   sampleReport?: () => File;

@@ -10,7 +10,5 @@ env:
   # Who can use the hub.
   - variable: ALLOWED_EMAIL_DOMAINS
     value: phoenix-dx.com
-  # Optional: comma-separated emails that can add, edit and remove anyone's profile (for example HR).
-  # The very first account to sign in is an admin regardless.
-  - variable: ADMIN_EMAILS
-    value: ""
+  # The first admin is set privately, not here, because this file is public:
+  # Firebase console > App Hosting > the backend > Settings > Environment, as ADMIN_EMAILS.

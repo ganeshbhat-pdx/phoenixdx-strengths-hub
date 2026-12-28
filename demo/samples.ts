@@ -1,4 +1,4 @@
-// A messy, made-up folder and a made-up org chart file, for trying the HR tools without real data.
+// A messy, made-up folder and a made-up org chart file, for trying the admin tools without real data.
 import type { FolderFile } from '../lib/folder';
 import { base } from './org';
 import { VISITOR } from './store';

@@ -12,25 +12,25 @@ import GlassCard from '@/components/GlassCard';
 import Avatar from '@/components/Avatar';
 import ImportFolder from '@/components/ImportFolder';
 import { reminder } from '@/components/CardPrompt';
-import s from './hr.module.css';
+import s from './admin.module.css';
 
-export interface HrPerson {
+export interface AdminPerson {
   email: string;
   name: string;
-  /** Can't be removed here: it's you, or it's set in the site's settings. */
+  /** Set in the site's private settings, so it can't be removed here. */
   fixed: boolean;
 }
 
-export default function HrView({ people, hr, me, sampleFolder, sampleOrg, after }: { people: Person[]; hr: HrPerson[]; me: string; sampleFolder?: () => FolderFile[]; sampleOrg?: () => string; after?: React.ReactNode }) {
+export default function AdminView({ people, admins, me, sampleFolder, sampleOrg, after }: { people: Person[]; admins: AdminPerson[]; me: string; sampleFolder?: () => FolderFile[]; sampleOrg?: () => string; after?: React.ReactNode }) {
   const gaps = people.filter((p) => missing(p).length);
   const due = people.filter((p) => retakeDue(p.testDate)).sort((a, b) => a.testDate!.localeCompare(b.testDate!));
   return (
     <div className="stack" style={{ gap: 'var(--gap)' }}>
       <div className="spread">
         <div className="stack" style={{ gap: 8 }}>
-          <span className="eyebrow">HR tools</span>
+          <span className="eyebrow">Admin</span>
           <h1>Look after everyone’s cards</h1>
-          <p className="lede">Add people in bulk, fill gaps, and choose who can do what.</p>
+          <p className="lede">Add people in bulk, fill gaps, and choose who else is an admin.</p>
         </div>
         <Link href="/directory/new?for=other" className="btn btn-glass btn-lg">
           <Plus size={22} aria-hidden /> Add one person
@@ -38,6 +38,11 @@ export default function HrView({ people, hr, me, sampleFolder, sampleOrg, after 
       </div>
 
       <ImportFolder people={people} sample={sampleFolder} after={after} />
+
+      <div className="grid-2">
+        <Access people={people} admins={admins} me={me} />
+        <OrgFile people={people} sample={sampleOrg} />
+      </div>
 
       <div className="grid-2">
         <GlassCard className="pad stack">
@@ -72,11 +77,6 @@ export default function HrView({ people, hr, me, sampleFolder, sampleOrg, after 
           {due.length > 0 && <p className="small muted foot">They also see a reminder on their own card when they sign in.</p>}
         </GlassCard>
       </div>
-
-      <div className="grid-2">
-        <Access hr={hr} me={me} />
-        <OrgFile people={people} sample={sampleOrg} />
-      </div>
     </div>
   );
 }
@@ -109,7 +109,7 @@ function PeopleList({ people, empty, line, action }: { people: Person[]; empty: 
   );
 }
 
-function Access({ hr, me }: { hr: HrPerson[]; me: string }) {
+function Access({ people, admins, me }: { people: Person[]; admins: AdminPerson[]; me: string }) {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
@@ -124,13 +124,13 @@ function Access({ hr, me }: { hr: HrPerson[]; me: string }) {
   }
   return (
     <GlassCard className="pad stack">
-      <h2>Who can do what</h2>
+      <h2>Admins</h2>
       <div className={s.levels}>
         <div>
           <ShieldCheck size={26} aria-hidden />
           <div>
-            <strong>HR access</strong>
-            <p className="small">Add people in bulk, edit or remove any card, see everyone’s history, and give others HR access.</p>
+            <strong>Admins</strong>
+            <p className="small">Add people in bulk, edit or remove any card, see everyone’s history, and make others admins.</p>
           </div>
         </div>
         <div>
@@ -141,9 +141,9 @@ function Access({ hr, me }: { hr: HrPerson[]; me: string }) {
           </div>
         </div>
       </div>
-      <span className="label">People with HR access</span>
+      <span className="label">Admins now</span>
       <ul className={s.access}>
-        {hr.map((h) => (
+        {admins.map((h) => (
           <li key={h.email}>
             <div style={{ minWidth: 0 }}>
               <strong style={{ color: 'var(--navy)' }}>{h.name || h.email}</strong>
@@ -167,11 +167,20 @@ function Access({ hr, me }: { hr: HrPerson[]; me: string }) {
         }}
       >
         <label className="field">
-          <span>Give someone HR access</span>
-          <input className="input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder={`name@${me.split('@')[1]}`} />
+          <span>Make someone an admin</span>
+          <input className="input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} list="could-be-admin" autoComplete="off" placeholder="Choose a person or type their email" />
+          <datalist id="could-be-admin">
+            {people
+              .filter((p) => p.email && !admins.some((h) => h.email === p.email))
+              .map((p) => (
+                <option key={p.id} value={p.email}>
+                  {p.name}
+                </option>
+              ))}
+          </datalist>
         </label>
         <button className="btn btn-navy" type="submit">
-          Add
+          Make admin
         </button>
       </form>
       {error && (

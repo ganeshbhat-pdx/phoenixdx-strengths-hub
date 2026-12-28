@@ -12,11 +12,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Soft cells that drift, merge and split behind the sign-in page, home, the match and every page background. Profile bubbles breathe gently. Both stay still when a computer is set to reduce motion.
 - Buttons lean up to 4 pixels towards the pointer.
-- **Two levels of access.** People with HR access can add, edit and remove anyone's card and give others the same access. Everyone else can create and edit only their own card. HR access is managed on the new HR tools page (`ADMIN_EMAILS` and the first account still work).
-- **Add reports from a folder** (HR tools): drop in a folder with anything in it. The browser picks out the CliftonStrengths PDFs, reads them, matches people already in the hub, and asks only for details it couldn't find. Files that aren't reports never leave the computer. A staff list saved as CSV fills in emails, roles, teams, chapters and managers.
+- **Admins.** Everyone signs in the same way. Admins can add, edit and remove anyone's card, and make other people admins on the new Admin page. Everyone else can create and edit only their own card. The first admin is set with `ADMIN_EMAILS` in the Firebase console and can't be removed from inside the hub. Signing in first no longer makes anyone an admin.
+- **Add reports from a folder** (Admin page): drop in a folder with anything in it. The browser picks out the CliftonStrengths PDFs, reads them, matches people already in the hub, and asks only for details it couldn't find. Files that aren't reports never leave the computer. A staff list saved as CSV fills in emails, roles, teams, chapters and managers.
 - Cards can be saved with gaps. A card made with someone's email becomes theirs when they sign in; a card without one can be claimed if the confirmed address fits the name. Either way they're asked to fill in what's missing.
-- **Earlier results are kept.** A new report moves the old one into the card's history, and "Then and now" compares the two. Only the card's owner and HR see it.
-- Results more than four years old show a reminder to take the assessment again, on the person's own card and in HR tools, with a ready-written email HR can send.
+- **Earlier results are kept.** A new report moves the old one into the card's history, and "Then and now" compares the two. Only the card's owner and admins see it.
+- Results more than four years old show a reminder to take the assessment again, on the person's own card and on the Admin page, with a ready-written email to send.
 - Links to Gallup's assessment for anyone who hasn't taken it.
 - Profile photos, cropped and shrunk in the browser and shown everywhere a person appears.
 - **Org chart and chapters** in the hub, filled from a CSV export. Choose anyone to see the strengths of everyone who reports up to them.

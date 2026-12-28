@@ -12,7 +12,7 @@ export interface EmployeeInput {
   report: Uint8Array | null;
   /** A new photo, null to take the photo off, or undefined to leave it as it is. */
   photo?: Uint8Array | null;
-  /** Kept by HR; ignored from anyone else. */
+  /** Kept by admins; ignored from anyone else. */
   chapter?: string;
   manager?: string;
 }
@@ -23,7 +23,7 @@ const clean = (v: FormDataEntryValue | null, max = 120) => String(v ?? '').trim(
 
 /**
  * Reads and validates the employee form. Returns an error message or the input.
- * HR can leave gaps (role, team) for the person to fill in; people finishing their own card can't.
+ * Admins can leave gaps (role, team) for the person to fill in; people finishing their own card can't.
  */
 export async function readEmployeeForm(form: FormData, requireRanking: boolean, allowGaps = false): Promise<string | EmployeeInput> {
   const name = clean(form.get('name'), 80);

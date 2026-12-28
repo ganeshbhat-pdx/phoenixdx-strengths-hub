@@ -51,9 +51,10 @@ One-time setup in the [Firebase console](https://console.firebase.google.com):
    Production mode blocks all browser access, which is what we want: only the hub's server reads and writes. The same rules are kept in [`firestore.rules`](firestore.rules) and [`storage.rules`](storage.rules).
 4. **App Hosting → Get started →** region `asia-southeast1` (Singapore, the closest to Australia) **→** connect GitHub and pick this repo, branch `main`, root directory `/` **→** backend name `strengths-hub` **→** create or pick a web app when asked **→ Finish and deploy**.
 5. When the first rollout is done, copy the `….hosted.app` address. Add it under **Authentication → Settings → Authorized domains**.
-6. Open the address and create the first account with a `@phoenix-dx.com` email. The first account to sign in becomes the admin.
+6. In App Hosting, open the backend's environment settings and add `ADMIN_EMAILS` with the first admin's work email, then roll out again. Set it there and never in this repo, which is public. Nobody is an admin until this is done.
+7. Open the address and create your account. The first admin can make others admins on the **Admin** page, and they can do the same.
 
-Every push to `main` redeploys automatically. Settings such as `ALLOWED_EMAIL_DOMAINS` and `ADMIN_EMAILS` live in [`apphosting.yaml`](apphosting.yaml) (values set in the console override them).
+Every push to `main` redeploys automatically. `ALLOWED_EMAIL_DOMAINS` lives in [`apphosting.yaml`](apphosting.yaml); `ADMIN_EMAILS` is set only in the console.
 
 ## Run it locally
 
@@ -83,9 +84,9 @@ Strengths reports are personal information. In this app:
 
 - Every page, API route and report download requires a verified sign-in from a company email domain.
 - Uploaded PDFs are stored in Firebase Storage with random file names. Security rules block all direct browser access; the server hands a report only to signed-in colleagues.
-- People can create, edit and remove only their own card. People with HR access can do the same for anyone, and choose who else has HR access.
-- Earlier results are visible only to the person and HR. Removing a card deletes its reports, history and photo.
-- When HR adds a folder, files are checked in the browser. Only the reports being saved are uploaded.
+- People can create, edit and remove only their own card. Admins can do the same for anyone, and choose other admins.
+- Earlier results are visible only to the person and admins. Removing a card deletes its reports, history and photo.
+- When an admin adds a folder, files are checked in the browser. Only the reports being saved are uploaded.
 - `.env*` and all `*.pdf` files are git-ignored. **Never commit real reports or keys.**
 
 Natural next steps: company single sign-on (Microsoft or Google), a consent note on first upload, and an export for HR.

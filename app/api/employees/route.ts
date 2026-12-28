@@ -11,7 +11,7 @@ export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return bad('Please sign in.', 401);
   const form = await req.formData();
-  // People with HR access can add a profile for someone else; everyone else adds their own.
+  // Admins can add a profile for someone else; everyone else adds their own.
   const onBehalf = user.isAdmin && form.get('onBehalf') === '1';
   if (!onBehalf && (await getEmployeeForUser(user))) return bad('You already have a profile. Edit it instead.', 409);
 

@@ -149,7 +149,7 @@ export function OrgView({ people }: { people: Person[] }) {
     return (
       <GlassCard className="pad stack">
         <h2>No org chart yet</h2>
-        <p>Someone with HR access can add one from the HR tools page. Each person’s manager and chapter come from it.</p>
+        <p>An admin can add one from the Admin page. Each person’s manager and chapter come from it.</p>
       </GlassCard>
     );
   const person = people.find((p) => p.id === picked) ?? tops[0];

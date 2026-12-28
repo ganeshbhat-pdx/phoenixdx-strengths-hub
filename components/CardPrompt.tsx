@@ -26,7 +26,7 @@ export default function CardPrompt({ people, myId, email }: { people: Person[]; 
 
   if (waiting)
     return (
-      <Nudge person={waiting} title="HR has made a card for you" text="Check it’s yours, then fill in anything that’s missing." error={error}>
+      <Nudge person={waiting} title="There’s already a card for you" text="Check it’s yours, then fill in anything that’s missing." error={error}>
         <button className="btn btn-primary" onClick={() => claim(waiting.id)}>
           <UserCheck size={20} aria-hidden /> Yes, this is me
         </button>

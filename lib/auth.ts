@@ -1,7 +1,7 @@
 import 'server-only';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { getUserById, hrEmails } from './db';
+import { adminEmails, getUserById } from './db';
 import { adminAuth } from './firebase-admin';
 import { SESSION_COOKIE, SESSION_DAYS } from './session-cookie';
 
@@ -9,7 +9,7 @@ export interface CurrentUser {
   id: string;
   email: string;
   name: string;
-  /** Has HR access: can add, edit and remove anyone's card. */
+  /** Can add, edit and remove anyone's card, and choose other admins. */
   isAdmin: boolean;
 }
 
@@ -26,12 +26,12 @@ export function emailAllowed(email: string): boolean {
   return !domains.length || domains.includes(email.toLowerCase().split('@')[1] ?? '');
 }
 
-export function isAdminEmail(email: string): boolean {
-  const admins = (process.env.ADMIN_EMAILS ?? '')
+/** Admins named in the site's private settings. They can't be removed from inside the hub, so there is always one. */
+export function fixedAdmins(): string[] {
+  return (process.env.ADMIN_EMAILS ?? '')
     .split(',')
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
-  return admins.includes(email.toLowerCase());
 }
 
 export async function getCurrentUser(): Promise<CurrentUser | null> {
@@ -42,7 +42,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     const claims = await adminAuth().verifySessionCookie(cookie);
     const user = await getUserById(claims.uid);
     if (!user) return null;
-    return { id: user.id, email: user.email, name: user.name, isAdmin: user.isAdmin || isAdminEmail(user.email) || (await hrEmails()).includes(user.email) };
+    return { id: user.id, email: user.email, name: user.name, isAdmin: fixedAdmins().includes(user.email) || (await adminEmails()).includes(user.email) };
   } catch {
     return null;
   }

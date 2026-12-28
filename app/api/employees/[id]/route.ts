@@ -23,7 +23,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const own = row!.userId === user!.id;
   const input = await readEmployeeForm(await req.formData(), false, !own);
   if (typeof input === 'string') return bad(input);
-  // Only HR can change the email on a card, because the email decides whose card it is.
+  // Only an admin can change the email on a card, because the email decides whose card it is.
   const email = user!.isAdmin ? input.email : row!.email || user!.email;
   if (email && email !== row!.email && (await emailTaken(email, row!.id))) return bad('Someone in the hub already has that email.', 409);
   // New results become current and the earlier ones are kept, with their report, in the card's log.

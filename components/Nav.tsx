@@ -34,7 +34,7 @@ export default function Nav({ userName, isAdmin = false, extra }: { userName: st
           </span>
         </Link>
         <ul className={styles.links}>
-          {[...LINKS, ...(isAdmin ? [{ href: '/hr', label: 'HR tools', icon: ShieldCheck }] : [])].map(({ href, label, icon: Icon }) => {
+          {[...LINKS, ...(isAdmin ? [{ href: '/admin', label: 'Admin', icon: ShieldCheck }] : [])].map(({ href, label, icon: Icon }) => {
             const on = active(href);
             return (
               <li key={href}>

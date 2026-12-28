@@ -38,7 +38,7 @@ export default function Changes({ now, history, name }: { now: Result; history: 
       <div className="spread">
         <div className="stack" style={{ gap: 6 }}>
           <h2>Then and now</h2>
-          <p className="muted">How the order has moved between assessments. Only {name.split(' ')[0]} and HR can see this.</p>
+          <p className="muted">How the order has moved between assessments. Only {name.split(' ')[0]} and admins can see this.</p>
         </div>
         <label className="field" style={{ minWidth: 260 }}>
           <span>Compare with</span>

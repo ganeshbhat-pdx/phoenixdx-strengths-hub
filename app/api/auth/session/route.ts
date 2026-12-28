@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { adminAuth } from '@/lib/firebase-admin';
-import { emailAllowed, isAdminEmail, startSession, allowedDomains } from '@/lib/auth';
+import { emailAllowed, startSession, allowedDomains } from '@/lib/auth';
 import { upsertUser } from '@/lib/db';
 import { bad, rateLimited } from '@/lib/http';
 
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   if (Date.now() / 1000 - (token.auth_time ?? 0) > 5 * 60) return bad('Please sign in again.', 401);
 
   const name = String(token.name ?? body.name ?? email.split('@')[0]).trim().slice(0, 80) || email;
-  await upsertUser(token.uid, email, name, isAdminEmail(email));
+  await upsertUser(token.uid, email, name);
   await startSession(body.idToken);
   return NextResponse.json({ ok: true });
 }

@@ -9,8 +9,8 @@ import type { Person } from '../lib/stats';
 import { base, earlier } from './org';
 
 export const VISITOR = { name: 'Alex Morgan', email: 'alex.morgan@example.com' };
-export const HR = { name: 'Sam Kim', email: 'sam.kim@example.com' };
-const KEY = 'strengths-hub-demo-2';
+export const ADMIN = { name: 'Sam Kim', email: 'sam.kim@example.com' };
+const KEY = 'strengths-hub-demo-3';
 
 type Card = Person & { history?: Result[] };
 interface Saved {
@@ -18,16 +18,16 @@ interface Saved {
   who: string | null;
   /** Cards added or changed; null means removed. */
   cards: Record<number, Card | null>;
-  hr: string[];
+  admins: string[];
 }
 interface State extends Saved {
   people: Card[];
 }
-const fresh: Saved = { who: null, cards: {}, hr: [HR.email] };
+const fresh: Saved = { who: null, cards: {}, admins: [ADMIN.email] };
 let state: State = make(fresh);
 try {
   const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-  if (saved?.cards && saved.hr) state = make(saved);
+  if (saved?.cards && saved.admins) state = make(saved);
 } catch {
   /* storage can be unavailable; start fresh */
 }
@@ -39,7 +39,7 @@ function make(s: Saved): State {
 }
 const subs = new Set<() => void>();
 function set(change: Partial<Saved>) {
-  const next: Saved = { who: state.who, cards: state.cards, hr: state.hr, ...change };
+  const next: Saved = { who: state.who, cards: state.cards, admins: state.admins, ...change };
   state = make(next);
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
@@ -60,8 +60,8 @@ const dataUrl = (bytes: Uint8Array) => `data:image/jpeg;base64,${btoa(Array.from
 
 async function api(path: string, method: string, body: unknown): Promise<Response> {
   const me = state.who ?? '';
-  const isHr = state.hr.includes(me);
-  if (path === '/api/auth/session') return set({ who: JSON.parse(String(body)).idToken }), json({ ok: true });
+  const isAdmin = state.admins.includes(me);
+  if (path === '/api/auth/session') return set({ who: ADMIN.email }), json({ ok: true });
   if (path === '/api/auth/logout') return set({ who: null }), json({ ok: true });
   if (path === '/api/parse') {
     const file = (body as FormData).get('report') as File;
@@ -73,14 +73,15 @@ async function api(path: string, method: string, body: unknown): Promise<Respons
     return json(parsed);
   }
   if (path === '/api/access') {
-    if (!isHr) return bad('Only people with HR access can do that.', 403);
+    if (!isAdmin) return bad('Only admins can do that.', 403);
     const email = String(JSON.parse(String(body)).email).trim().toLowerCase();
     if (method === 'POST' && !email.endsWith('@example.com')) return bad('In this demo, use an address ending in @example.com.');
-    const rest = state.hr.filter((e) => e !== email);
-    return set({ hr: method === 'POST' ? [...rest, email] : rest }), json({ ok: true });
+    if (method === 'DELETE' && (email === me || email === ADMIN.email)) return bad('That admin can’t be removed here.', 403);
+    const rest = state.admins.filter((e) => e !== email);
+    return set({ admins: method === 'POST' ? [...rest, email] : rest }), json({ ok: true });
   }
   if (path === '/api/org') {
-    if (!isHr) return bad('Only people with HR access can do that.', 403);
+    if (!isAdmin) return bad('Only admins can do that.', 403);
     const { changes } = orgChanges(readStaffList(JSON.parse(String(body)).csv), state.people);
     set({ cards: { ...state.cards, ...Object.fromEntries(changes.map((c) => [c.id, { ...state.people.find((p) => p.id === c.id)!, ...c }])) } });
     return json({ changed: changes.length });
@@ -89,17 +90,17 @@ async function api(path: string, method: string, body: unknown): Promise<Respons
   if (m) {
     const card = m[1] ? state.people.find((p) => p.id === Number(m[1])) : undefined;
     if (m[2]) {
-      if (!card || card.email || !couldBe(card.name, me)) return bad('That card couldn’t be linked to you. Ask HR to add your email to it.', 403);
+      if (!card || card.email || !couldBe(card.name, me)) return bad('That card couldn’t be linked to you. Ask an admin to add your email to it.', 403);
       return put({ ...card, email: me }), json({ id: card.id });
     }
     const own = !!card && card.email === me;
-    if (card && !own && !isHr) return bad('You can only change your own card.', 403);
+    if (card && !own && !isAdmin) return bad('You can only change your own card.', 403);
     if (method === 'DELETE') return set({ cards: { ...state.cards, [card!.id]: null } }), json({ ok: true });
     const form = body as FormData;
-    const onBehalf = isHr && form.get('onBehalf') === '1';
+    const onBehalf = isAdmin && form.get('onBehalf') === '1';
     const input = await readEmployeeForm(form, method === 'POST', onBehalf || (!!card && !own));
     if (typeof input === 'string') return bad(input);
-    const email = card ? (isHr ? input.email : card.email) : onBehalf ? input.email : me;
+    const email = card ? (isAdmin ? input.email : card.email) : onBehalf ? input.email : me;
     if (email && state.people.some((p) => p.email === email && p.id !== card?.id)) return bad('Someone in the hub already has that email.', 409);
     const next: Result = { testDate: input.testDate, ranking: input.ranking ?? card!.ranking };
     const before: Result = { testDate: card?.testDate ?? null, ranking: card?.ranking ?? [] };
@@ -117,8 +118,8 @@ async function api(path: string, method: string, body: unknown): Promise<Respons
       history: log,
       hasReport: false,
       photo: input.photo ? dataUrl(input.photo) : input.photo === null ? null : card?.photo,
-      chapter: (isHr ? input.chapter : undefined) ?? card?.chapter ?? '',
-      manager: (isHr ? input.manager : undefined) ?? card?.manager ?? '',
+      chapter: (isAdmin ? input.chapter : undefined) ?? card?.chapter ?? '',
+      manager: (isAdmin ? input.manager : undefined) ?? card?.manager ?? '',
     });
     return json({ id });
   }

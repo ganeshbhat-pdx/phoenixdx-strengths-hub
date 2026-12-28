@@ -12,7 +12,7 @@ export function toHash(href: string): string {
   if (u.pathname === '/') return '#home';
   if (u.pathname === '/login') return '#sign-in';
   if (u.pathname === '/directory/new') return q.get('for') ? '#add-colleague' : '#add';
-  if (u.pathname === '/hr') return '#hr-tools';
+  if (u.pathname === '/admin') return '#admin';
   if (u.pathname === '/match') return q.get('for') ? `#match-${q.get('for')}` : '#match';
   if (u.pathname === '/hub') {
     const v = q.get('view');
@@ -30,7 +30,7 @@ export function toPath(hash: string): string {
   if (h === 'sign-in') return '/login';
   if (h === 'add') return '/directory/new';
   if (h === 'add-colleague') return '/directory/new?for=other';
-  if (h === 'hr-tools') return '/hr';
+  if (h === 'admin' || h === 'hr-tools') return '/admin';
   if ((m = h.match(/^person-(\d+)(-edit)?$/))) return `/people/${m[1]}${m[2] ? '/edit' : ''}`;
   if ((m = h.match(/^match-(\d+)$/))) return `/match?for=${m[1]}`;
   if ((m = h.match(/^hub-theme-(.+)$/))) return `/hub?view=theme&theme=${THEMES.find((t) => slug(t.name) === m![1])?.name ?? 'Achiever'}`;

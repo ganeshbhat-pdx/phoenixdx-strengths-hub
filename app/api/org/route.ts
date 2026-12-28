@@ -12,7 +12,7 @@ export const runtime = 'nodejs';
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return bad('Please sign in.', 401);
-  if (!user.isAdmin) return bad('Only people with HR access can do that.', 403);
+  if (!user.isAdmin) return bad('Only admins can do that.', 403);
   const { csv } = (await req.json().catch(() => ({}))) as { csv?: string };
   if (typeof csv !== 'string' || csv.length > 2_000_000) return bad('Choose an org chart saved as CSV.');
   const people = await listPeople();
