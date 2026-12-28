@@ -12,6 +12,7 @@ export default function Avatar({ name, ranking, size = 56 }: { name: string; ran
   return (
     <span
       aria-hidden
+      className="cell"
       style={{
         width: size,
         height: size,
@@ -20,7 +21,9 @@ export default function Avatar({ name, ranking, size = 56 }: { name: string; ran
         display: 'grid',
         placeItems: 'center',
         color: '#fff',
-        fontWeight: 800,
+        fontFamily: 'var(--display)',
+        fontWeight: 700,
+        animationDelay: `${-(name.length * 1.7) % 9}s`,
         fontSize: size * 0.36,
         letterSpacing: '0.02em',
         background: `radial-gradient(circle at 30% 25%, rgba(255,255,255,.55), transparent 40%), linear-gradient(135deg, ${a}, ${b})`,

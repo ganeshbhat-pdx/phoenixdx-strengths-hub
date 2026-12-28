@@ -136,7 +136,7 @@ export default function Sphere({ people, myId }: { people: Person[]; myId: numbe
         if (depth > 0.55) {
           ctx.globalAlpha = Math.min(1, (depth - 0.55) * 5) * ease;
           ctx.fillStyle = '#fff';
-          ctx.font = `800 ${q.r * 0.72}px Helvetica Neue, Helvetica, Arial, sans-serif`;
+          ctx.font = `700 ${q.r * 0.76}px Outfit, Helvetica Neue, Arial, sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.shadowColor = 'rgba(0,0,0,.45)';

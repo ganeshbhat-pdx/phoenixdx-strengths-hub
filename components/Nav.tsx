@@ -13,7 +13,7 @@ const LINKS = [
   { href: '/constellation', label: 'Constellation', icon: Network },
 ];
 
-export default function Nav({ userName }: { userName: string }) {
+export default function Nav({ userName, extra }: { userName: string; extra?: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const active = (href: string) => (href === '/' ? path === '/' : path.startsWith(href) || (href === '/directory' && path.startsWith('/people')));
@@ -54,8 +54,8 @@ export default function Nav({ userName }: { userName: string }) {
           })}
         </ul>
         <div className={styles.user}>
-          <span className={styles.userName}>{userName.split(' ')[0]}</span>
-          <button className={styles.signout} onClick={signOut} aria-label="Sign out" title="Sign out">
+          {extra ?? <span className={styles.userName}>{userName.split(' ')[0]}</span>}
+          <button className={`${styles.signout} nav-signout`} onClick={signOut} aria-label="Sign out" title="Sign out">
             <LogOut size={20} strokeWidth={2} aria-hidden />
             <span className={styles.label}>Sign out</span>
           </button>

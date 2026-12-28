@@ -5,7 +5,7 @@ const options = (people: Person[], key: 'team' | 'role') => [...new Set(people.m
 
 export function NewProfile({ people, user, onBehalf = false, sampleReport }: { people: Person[]; user: { name: string; email: string }; onBehalf?: boolean; sampleReport?: () => File }) {
   return (
-    <div className="stack" style={{ gap: 28, maxWidth: 940, margin: '0 auto' }}>
+    <div className="stack" style={{ gap: 'var(--gap)', maxWidth: 940, margin: '0 auto' }}>
       <div className="stack" style={{ gap: 8 }}>
         <span className="eyebrow">{onBehalf ? 'Add a colleague' : 'Add your results'}</span>
         <h1>{onBehalf ? 'Add a colleague’s strengths' : 'Add your strengths'}</h1>
@@ -25,7 +25,7 @@ export function NewProfile({ people, user, onBehalf = false, sampleReport }: { p
 
 export function EditProfile({ person: e, people, mine }: { person: Person; people: Person[]; mine: boolean }) {
   return (
-    <div className="stack" style={{ gap: 28, maxWidth: 940, margin: '0 auto' }}>
+    <div className="stack" style={{ gap: 'var(--gap)', maxWidth: 940, margin: '0 auto' }}>
       <div className="stack" style={{ gap: 8 }}>
         <span className="eyebrow">Edit profile</span>
         <h1>{mine ? 'Update your strengths' : `Update ${e.name}`}</h1>

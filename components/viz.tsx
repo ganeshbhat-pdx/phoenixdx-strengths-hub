@@ -27,10 +27,10 @@ export function DomainBar({ mix, height = 18, showLabels = true }: { mix: Domain
         ))}
       </div>
       {showLabels && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 18px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(max(min(150px, 100%), 34%), 1fr))', gap: '8px 18px' }}>
           {DOMAINS.map((d) => (
-            <span key={d.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600, color: 'var(--navy)' }}>
-              <span style={{ width: 14, height: 14, borderRadius: 4, background: d.colour }} />
+            <span key={d.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600, color: 'var(--navy)', whiteSpace: 'nowrap' }}>
+              <span style={{ flex: 'none', width: 14, height: 14, borderRadius: 4, background: d.colour }} />
               {d.short} <span className="muted">{percent(mix[d.id])}</span>
             </span>
           ))}
@@ -79,7 +79,7 @@ export function DomainRing({ mix, size = 220, label }: { mix: DomainMix; size?: 
           <div className="small muted" style={{ fontWeight: 600 }}>
             {label ?? 'Leads with'}
           </div>
-          <div style={{ fontWeight: 800, fontSize: size > 180 ? '1.3rem' : '1rem', color: getDomain(lead).colour, lineHeight: 1.15 }}>
+          <div style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: size > 180 ? '1.4rem' : '1rem', color: getDomain(lead).colour, lineHeight: 1.15 }}>
             {getDomain(lead).name}
           </div>
         </div>
@@ -122,7 +122,7 @@ export function ThemeBars({ counts, total, limit = 10, linkThemes = true }: { co
                 style={{ background: `linear-gradient(90deg, ${t.colour}bb, ${t.colour})` }}
               />
             </div>
-            <span style={{ fontWeight: 700, color: 'var(--navy)', minWidth: 74, textAlign: 'right' }}>
+            <span className="num-face" style={{ fontWeight: 600, color: 'var(--navy)', minWidth: 74, textAlign: 'right' }}>
               {r.count} <span className="muted small">of {total}</span>
             </span>
           </li>
@@ -137,7 +137,7 @@ export function DomainLegend() {
   return (
     <div className="grid-4">
       {DOMAINS.map((d) => (
-        <div key={d.id} style={{ display: 'grid', gap: 6 }}>
+        <div key={d.id} style={{ display: 'grid', gap: 6, alignContent: 'start' }}>
           <span style={{ display: 'inline-flex', gap: 10, alignItems: 'center', fontWeight: 800, color: 'var(--navy)' }}>
             <span style={{ width: 14, height: 14, borderRadius: 4, background: d.colour }} />
             {d.name}

@@ -12,8 +12,12 @@
 }
 .copy {
   display: grid;
-  gap: 24px;
-  padding: 56px 0 56px 56px;
+  position: relative;
+  gap: 26px;
+  padding: 64px 0 64px 60px;
+}
+.copy :global(.btn) {
+  min-height: 58px;
 }
 .copy h1 {
   color: #fff;
@@ -22,6 +26,9 @@
 }
 .copy p {
   font-size: 1.15rem;
+}
+.cells {
+  mask-image: linear-gradient(90deg, transparent 38%, #000 70%);
 }
 .ghost {
   color: #fff;
@@ -34,6 +41,9 @@
 @media (max-width: 980px) {
   .hero {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .cells {
+    mask-image: linear-gradient(transparent 40%, #000 65%);
   }
   .copy {
     padding: 44px 32px 0;

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowRight, Sparkles, Upload } from 'lucide-react';
 import { groupBy, groupDomainMix, themeCounts, percent, type Person } from '@/lib/stats';
 import Sphere from '@/components/Sphere';
+import Cells from '@/components/Cells';
 import styles from './home.module.css';
 import { THEMES } from '@/lib/strengths';
 import GlassCard from '@/components/GlassCard';
@@ -18,9 +19,10 @@ export default function HomeView({ userName, people, myId }: { userName: string;
   const first = userName.split(' ')[0];
 
   return (
-    <div className="stack" style={{ gap: 32 }}>
+    <div className="stack" style={{ gap: 'var(--gap)' }}>
       <FadeIn>
         <section className={styles.hero}>
+          <Cells tone="dark" count={8} size={1.25} seed={7} className={styles.cells} />
           <div className={styles.copy}>
             <h1>
               Hello {first}. Here’s how our talents fit together.
@@ -31,15 +33,15 @@ export default function HomeView({ userName, people, myId }: { userName: string;
             </p>
             <div className="row">
               {myPerson ? (
-                <Link href="/match" className="btn btn-primary btn-lg">
+                <Link href="/match" className="btn btn-primary">
                   <Sparkles size={22} aria-hidden /> Find my closest match
                 </Link>
               ) : (
-                <Link href="/directory/new" className="btn btn-primary btn-lg">
+                <Link href="/directory/new" className="btn btn-primary">
                   <Upload size={22} aria-hidden /> Add my results
                 </Link>
               )}
-              <Link href="/constellation" className={`btn btn-lg ${styles.ghost}`}>
+              <Link href="/constellation" className={`btn ${styles.ghost}`}>
                 Explore the constellation
               </Link>
             </div>
@@ -70,7 +72,7 @@ export default function HomeView({ userName, people, myId }: { userName: string;
                 <span className="lbl">themes appear in someone’s top five</span>
               </GlassCard>
               <GlassCard className="pad-sm stat">
-                <span className="num" style={{ fontSize: '1.6rem', lineHeight: 1.2 }}>
+                <span className="num">
                   {counts[0].theme}
                 </span>
                 <span className="lbl">most common top-five theme ({percent(counts[0].share)} of people)</span>
@@ -99,12 +101,13 @@ export default function HomeView({ userName, people, myId }: { userName: string;
             </GlassCard>
             <GlassCard className="pad stack">
               <div className="spread">
-                <h2>Most common top-five themes</h2>
+                <h2>Most common themes</h2>
                 <Link href="/hub" className="btn btn-glass">
                   Open hub <ArrowRight size={18} aria-hidden />
                 </Link>
               </div>
-              <ThemeBars counts={counts} total={people.length} limit={8} />
+              <ThemeBars counts={counts} total={people.length} limit={7} />
+              <p className="small muted">Counted in each person’s top five.</p>
             </GlassCard>
           </div>
 
@@ -138,7 +141,7 @@ export default function HomeView({ userName, people, myId }: { userName: string;
           people contribute.
         </p>
         <DomainLegend />
-        <div className="chips" style={{ marginTop: 8 }}>
+        <div className="chips" style={{ marginTop: 12 }}>
           {THEMES.map((t) => (
             <ThemeChip key={t.name} name={t.name} />
           ))}

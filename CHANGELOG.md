@@ -10,7 +10,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Home opens on a turning globe of everyone in the hub, joined where they share themes. Point to a bubble to see who it is, or click to open their profile.
 - "Two teams, side by side" (and by role) in the hub: a 34-petal strengths bloom for each, their domain mix, what both bring and what each adds. Profiles show a personal bloom.
 
+- Soft cells that drift, merge and split behind the sign-in page, home, the match and every page background. Profile bubbles breathe gently. Both stay still when a computer is set to reduce motion.
+- Buttons lean up to 4 pixels towards the pointer.
+
 ### Changed
+- Headings, numbers and initials use Outfit; reading text uses Inter. Both ship with the site, so it looks the same on every computer.
+- One even gap between all sections, cards and columns. Buttons, emails and dates line up across each row of cards.
+- The menu bar is solid, and the page fades out before reaching it.
 - The match animation pours the two bubbles into each other as liquid.
 - The constellation is larger, shows light moving along the chosen person's branches, and keeps its details beside the graph. The people web spreads across the whole panel. Scrolling moves the page instead of zooming.
 - Removing a profile asks for confirmation on the page.

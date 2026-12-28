@@ -1,4 +1,16 @@
 /* PhoenixDX Strengths Hub: brand tokens + glass system */
+@font-face {
+  font-family: 'Outfit';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./fonts/outfit-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./fonts/inter-latin-wght-normal.woff2') format('woff2');
+}
 :root {
   --navy: #051327;
   --red: #d81f26;
@@ -11,7 +23,7 @@
   --hairline: #d9dfe6;
   --bg: #f4f7fb;
 
-  --glass: rgba(255, 255, 255, 0.62);
+  --glass: rgba(255, 255, 255, 0.83);
   --glass-strong: rgba(255, 255, 255, 0.8);
   --glass-border: rgba(255, 255, 255, 0.75);
   --glass-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 0 0 1px rgba(5, 19, 39, 0.05),
@@ -21,7 +33,11 @@
   --radius-md: 16px;
   --radius-pill: 999px;
 
-  --font: 'Helvetica Neue', Helvetica, Arial, system-ui, sans-serif;
+  /* Outfit for headings, numbers and initials; Inter for everything you read. */
+  --display: 'Outfit', 'Helvetica Neue', Arial, sans-serif;
+  --font: 'Inter', 'Helvetica Neue', Arial, sans-serif;
+  /* The one space between sections, cards and columns. */
+  --gap: 28px;
   --tap: 52px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -50,23 +66,25 @@ h1,
 h2,
 h3,
 h4 {
+  font-family: var(--display);
   color: var(--navy);
   margin: 0;
   line-height: 1.15;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
 }
 h1 {
   font-size: clamp(2.1rem, 4.2vw, 3.4rem);
-  font-weight: 800;
-  letter-spacing: -0.035em;
+  font-weight: 700;
+  letter-spacing: -0.022em;
 }
 h2 {
   font-size: clamp(1.4rem, 2.4vw, 1.9rem);
-  font-weight: 750;
+  font-weight: 650;
 }
 h3 {
-  font-size: 1.2rem;
-  font-weight: 700;
+  font-size: 1.25rem;
+  font-weight: 650;
 }
 p {
   margin: 0;
@@ -75,7 +93,7 @@ p {
 a {
   color: var(--link);
 }
-a {
+a[href^='mailto'] {
   overflow-wrap: anywhere;
 }
 a:hover {
@@ -107,12 +125,16 @@ a:hover {
   z-index: 1;
   width: min(1240px, 100% - 40px);
   margin: 0 auto;
-  padding: 128px 0 96px;
+  padding: 136px 0 112px;
 }
 .stack {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
+  align-content: start;
+  gap: 20px;
+}
+.stack > .chip {
+  justify-self: start;
 }
 .row {
   display: flex;
@@ -130,25 +152,25 @@ a:hover {
 .grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
+  gap: var(--gap);
 }
 .grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
+  gap: var(--gap);
 }
 .grid-4 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 20px;
+  gap: var(--gap);
 }
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
-  gap: 22px;
+  gap: var(--gap);
 }
 .wide-left {
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
 }
 .wide-right {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
@@ -163,6 +185,9 @@ a:hover {
   }
 }
 @media (max-width: 560px) {
+  :root {
+    --gap: 18px;
+  }
   .grid-4 {
     grid-template-columns: 1fr;
   }
@@ -173,7 +198,8 @@ a:hover {
   .cards {
     grid-template-columns: minmax(0, 1fr);
   }
-  .glass.pad {
+  .glass.pad,
+  .glass.pad-sm {
     padding: 22px;
   }
   .wrap-sm {
@@ -186,6 +212,7 @@ a:hover {
 }
 
 .eyebrow {
+  font-family: var(--display);
   font-size: 0.85rem;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -208,8 +235,6 @@ a:hover {
 .glass {
   position: relative;
   background: var(--glass);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-xl);
   box-shadow: var(--glass-shadow);
@@ -219,7 +244,7 @@ a:hover {
   padding: 32px;
 }
 .glass.pad-sm {
-  padding: 22px;
+  padding: 26px;
 }
 /* The liquid sheen that follows the pointer (set by GlassCard). */
 .glass::before {
@@ -249,6 +274,8 @@ a:hover {
     0 24px 60px -18px rgba(5, 19, 39, 0.28);
 }
 .glass.dark {
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
   background: rgba(10, 24, 48, 0.55);
   border-color: rgba(255, 255, 255, 0.14);
   color: #e6eef8;
@@ -275,7 +302,7 @@ a:hover {
   font-weight: 700;
   cursor: pointer;
   text-decoration: none;
-  transition: transform 0.2s var(--ease), background 0.2s, box-shadow 0.2s;
+  transition: transform 0.2s var(--ease), translate 0.45s var(--ease), background 0.2s, box-shadow 0.2s;
   white-space: nowrap;
 }
 .btn:active {
@@ -424,17 +451,88 @@ a:hover {
   gap: 8px;
 }
 
+/* ---------- Cells ---------- */
+/* Bubbles breathe like cells: always very slightly, and more when their card is pointed at. */
+.cell {
+  animation: cell 9s ease-in-out infinite;
+}
+.interactive:hover .cell {
+  animation-duration: 3s;
+}
+@keyframes cell {
+  0%,
+  100% {
+    border-radius: 50%;
+  }
+  25% {
+    border-radius: 56% 44% 52% 48% / 48% 55% 45% 52%;
+  }
+  50% {
+    border-radius: 47% 53% 45% 55% / 54% 46% 54% 46%;
+  }
+  75% {
+    border-radius: 53% 47% 55% 45% / 46% 52% 48% 54%;
+  }
+}
+
 /* ---------- Misc ---------- */
+.num-face {
+  font-family: var(--display);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.clip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.theme-line {
+  display: grid;
+  grid-template-columns: 214px minmax(0, 1fr);
+  gap: 6px 20px;
+  align-items: center;
+}
+.theme-line > .chip {
+  justify-self: start;
+}
+@media (max-width: 560px) {
+  .theme-line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* A card whose last block sits on the bottom edge, so rows of cards line up. */
+@media (max-width: 560px) {
+  .small.clip {
+    white-space: normal;
+  }
+}
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  height: 100%;
+}
+.col > .foot {
+  margin-top: auto;
+}
 .stat {
   display: grid;
   gap: 4px;
 }
+.stat {
+  align-content: start;
+}
 .stat .num {
+  font-family: var(--display);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 1.15em;
   font-size: clamp(2rem, 3.6vw, 2.8rem);
   font-weight: 800;
   color: var(--navy);
   letter-spacing: -0.03em;
-  line-height: 1;
+  line-height: 1.1;
 }
 .stat .lbl {
   font-weight: 600;

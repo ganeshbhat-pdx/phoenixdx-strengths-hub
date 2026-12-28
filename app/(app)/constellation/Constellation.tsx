@@ -167,7 +167,7 @@ export default function Constellation({ people, myId }: { people: Person[]; myId
 
   if (!people.length) {
     return (
-      <div className="stack" style={{ gap: 24 }}>
+      <div className="stack" style={{ gap: 'var(--gap)' }}>
         <Header />
         <EmptyState title="The constellation lights up as people join" />
       </div>
@@ -177,7 +177,7 @@ export default function Constellation({ people, myId }: { people: Person[]; myId
   const dim = (on: boolean) => (lit ? (on ? 1 : 0.12) : 1);
 
   return (
-    <div className="stack" style={{ gap: 24 }}>
+    <div className="stack" style={{ gap: 'var(--gap)' }}>
       <Header />
       <div className={`glass dark ${styles.panel}`}>
         <div className={styles.toolbar}>
@@ -421,7 +421,7 @@ export default function Constellation({ people, myId }: { people: Person[]; myId
                   {p.id === myId && <circle r={r + 8} fill="none" stroke="#fff" strokeWidth={2.5} strokeDasharray="4 5" />}
                   <circle r={r} fill={findTheme(p.ranking[0])!.colour} stroke={lead.colour} strokeWidth={4} filter={isFocus ? 'url(#glow)' : undefined} />
                   <circle r={r} fill="url(#core)" opacity={0.6} />
-                  <text textAnchor="middle" dominantBaseline="central" fill="#fff" fontSize={isFocus ? 18 : 14} fontWeight={800} style={{ pointerEvents: 'none', textShadow: '0 1px 2px rgba(0,0,0,.4)' }}>
+                  <text textAnchor="middle" dominantBaseline="central" fill="#fff" fontSize={isFocus ? 18 : 14} fontWeight={700} style={{ fontFamily: 'var(--display)', pointerEvents: 'none', textShadow: '0 1px 2px rgba(0,0,0,.4)' }}>
                     {initials(p.name)}
                   </text>
                   {(isFocus || layout === 'web') && (

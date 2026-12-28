@@ -1,4 +1,5 @@
 import Nav from '@/components/Nav';
+import Magnetic from '@/components/Magnetic';
 import LiquidBackground from '@/components/LiquidBackground';
 import { requireUser } from '@/lib/auth';
 
@@ -9,6 +10,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <>
       <LiquidBackground />
+      <Magnetic />
       <Nav userName={user.name} />
       <main className="shell">{children}</main>
       <footer className="footer">Confidential · Internal to PhoenixDX® · CliftonStrengths® is a trademark of Gallup, Inc.</footer>

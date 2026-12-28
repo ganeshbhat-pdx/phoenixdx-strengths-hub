@@ -61,7 +61,7 @@ export default function HubView({ people, initial }: { people: Person[]; initial
   }, [view, themeName, domainId]);
 
   return (
-    <div className="stack" style={{ gap: 28 }}>
+    <div className="stack" style={{ gap: 'var(--gap)' }}>
       <div className="stack" style={{ gap: 8 }}>
         <span className="eyebrow">Hub</span>
         <h1>Strengths at a glance</h1>
@@ -130,7 +130,7 @@ export default function HubView({ people, initial }: { people: Person[]; initial
             exit={{ opacity: 0, y: -10, filter: 'blur(6px)' }}
             transition={{ duration: 0.45, ease: EASE }}
             className="stack"
-            style={{ gap: 24 }}
+            style={{ gap: 'var(--gap)' }}
           >
             {view === 'company' && <CompanyView people={people} depth={depth} />}
             {view === 'teams' && <CompareView people={people} by="team" />}
@@ -151,10 +151,10 @@ function PersonLine({ p, right, sub }: { p: Person; right?: React.ReactNode; sub
     <div className="row" style={{ flexWrap: 'nowrap', gap: 14 }}>
       <Avatar name={p.name} ranking={p.ranking} size={46} />
       <div style={{ minWidth: 0, flex: 1 }}>
-        <Link href={`/people/${p.id}`} style={{ fontWeight: 700, color: 'var(--navy)', textDecoration: 'none' }}>
+        <Link href={`/people/${p.id}`} className="clip" style={{ display: 'block', fontWeight: 650, color: 'var(--navy)', textDecoration: 'none' }}>
           {p.name}
         </Link>
-        <div className="small muted">{sub ?? `${p.role} · ${p.team}`}</div>
+        <div className="small muted clip">{sub ?? `${p.role} · ${p.team}`}</div>
       </div>
       {right}
     </div>
@@ -183,7 +183,7 @@ function CompanyView({ people, depth }: { people: Person[]; depth: number }) {
           <div className="grid-2">
             {leads.map(({ d, n }) => (
               <div key={d.id} style={{ borderRadius: 22, padding: 20, background: d.soft, border: `1px solid ${d.colour}33` }}>
-                <div style={{ fontSize: '2.4rem', fontWeight: 800, color: d.colour, lineHeight: 1 }}>{n}</div>
+                <div style={{ fontFamily: 'var(--display)', fontSize: '2.6rem', fontWeight: 700, color: d.colour, lineHeight: 1 }}>{n}</div>
                 <div style={{ fontWeight: 700, color: 'var(--navy)', marginTop: 6 }}>{d.name}</div>
                 <div className="small muted">{percent(people.length ? n / people.length : 0)} of people</div>
               </div>
@@ -241,10 +241,12 @@ function CompareView({ people, by }: { people: Person[]; by: 'team' | 'role' }) 
         {[...groups.entries()].map(([name, members]) => {
           const sig = signatureThemes(members, people, 5, 4);
           return (
-            <GlassCard key={name} className="pad stack" style={{ gap: 18 }}>
-              <div className="spread">
-                <h2 style={{ fontSize: '1.4rem' }}>{name}</h2>
-                <span className="muted" style={{ fontWeight: 700 }}>
+            <GlassCard key={name} className="pad col">
+              <div className="spread" style={{ flexWrap: 'nowrap' }}>
+                <h2 className="clip" style={{ fontSize: '1.35rem' }}>
+                  {name}
+                </h2>
+                <span className="muted num-face" style={{ fontWeight: 600 }}>
                   {members.length} {members.length === 1 ? 'person' : 'people'}
                 </span>
               </div>
@@ -258,9 +260,9 @@ function CompareView({ people, by }: { people: Person[]; by: 'team' | 'role' }) 
                     </span>
                   ))}
                 </div>
-                <span className="small muted">Themes this {word} holds more often than the company overall.</span>
               </div>
-              <div className="row" style={{ gap: 6 }}>
+              <span className="small muted foot">Themes this {word} holds more often than the company overall.</span>
+              <div className="row" style={{ gap: 8 }}>
                 {members.slice(0, 14).map((m) => (
                   <Link key={m.id} href={`/people/${m.id}`} title={`${m.name}, ${m.role}`}>
                     <Avatar name={m.name} ranking={m.ranking} size={40} />
@@ -349,14 +351,14 @@ function DomainView({ people, d }: { people: Person[]; d: DomainId }) {
           Sorted by how much of each person’s top ten sits in this domain. It describes how people tend to work, not how well.
         </p>
       </div>
-      <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 18 }}>
+      <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid' }}>
         {rows.map(({ person, share, themes }, i) => (
           <motion.li
             key={person.id}
             initial={{ opacity: 0, x: -12 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: Math.min(i, 20) * 0.03, ease: EASE }}
-            style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 1fr) minmax(160px, 1.2fr) minmax(200px, 1.4fr)', gap: 18, alignItems: 'center' }}
+            style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.1fr) minmax(0, 0.8fr) minmax(0, 1.9fr)', gap: 28, alignItems: 'center', padding: '16px 0', borderTop: '1px solid var(--hairline)' }}
             className="domain-row"
           >
             <PersonLine p={person} />
@@ -370,7 +372,7 @@ function DomainView({ people, d }: { people: Person[]; d: DomainId }) {
                   style={{ background: dm.colour }}
                 />
               </div>
-              <strong style={{ color: 'var(--navy)', width: 48, textAlign: 'right' }}>{percent(share)}</strong>
+              <strong className="num-face" style={{ color: 'var(--navy)', width: 52, textAlign: 'right' }}>{percent(share)}</strong>
             </div>
             <div className="chips">
               {themes.length ? themes.map((t) => <ThemeChip key={t} name={t} rank={person.ranking.indexOf(t) + 1} />) : <span className="small muted">None in top ten</span>}
@@ -378,7 +380,7 @@ function DomainView({ people, d }: { people: Person[]; d: DomainId }) {
           </motion.li>
         ))}
       </ol>
-      <style>{`@media (max-width: 900px){ .domain-row{ grid-template-columns: 1fr !important; } }`}</style>
+      <style>{`@media (max-width: 900px){ .domain-row{ grid-template-columns: minmax(0, 1fr) !important; gap: 14px !important; } }`}</style>
     </GlassCard>
   );
 }
@@ -411,18 +413,18 @@ function ThemeView({ people, name }: { people: Person[]; name: string }) {
           const list = rows.filter((r) => b.test(r.rank));
           if (!list.length) return null;
           return (
-            <GlassCard key={b.label} className="pad stack">
+            <GlassCard key={b.label} className="pad stack" style={list.length > 6 ? { gridColumn: '1 / -1' } : undefined}>
               <h3>
                 {b.label} <span className="muted">({list.length})</span>
               </h3>
-              <div className="stack" style={{ gap: 12 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: list.length > 6 ? 'repeat(auto-fit, minmax(min(380px, 100%), 1fr))' : 'minmax(0, 1fr)', gap: '14px 56px' }}>
                 {list.map(({ person, rank }) => (
                   <PersonLine
                     key={person.id}
                     p={person}
                     right={
                       rank && (
-                        <span style={{ minWidth: 52, textAlign: 'center', fontWeight: 800, color: '#fff', background: t.colour, borderRadius: 999, padding: '6px 10px' }}>
+                        <span className="num-face" style={{ minWidth: 62, textAlign: 'center', fontWeight: 700, color: 'var(--navy)', background: `color-mix(in srgb, ${t.colour} 24%, white)`, borderRadius: 999, padding: '6px 10px' }}>
                           #{rank}
                         </span>
                       )
@@ -451,15 +453,17 @@ function GroupsView({ people, depth }: { people: Person[]; depth: number }) {
       {groups.map((g) => {
         const t = findTheme(g.theme)!;
         return (
-          <GlassCard key={g.theme} interactive className="pad-sm stack" style={{ gap: 14 }}>
+          <GlassCard key={g.theme} interactive className="pad-sm stack" style={{ gap: 16 }}>
             <div className="spread">
               <ThemeChip name={g.theme} size="lg" />
               <strong style={{ color: 'var(--navy)' }}>{g.count} people</strong>
             </div>
-            <p className="small muted">{t.blurb}</p>
+            <p className="small muted" style={{ minHeight: '3.1em' }}>
+              {t.blurb}
+            </p>
             <div className="stack" style={{ gap: 10 }}>
               {g.people.map((p) => (
-                <PersonLine key={p.id} p={p} right={<span className="small muted">#{p.ranking.indexOf(g.theme) + 1}</span>} />
+                <PersonLine key={p.id} p={p} sub={p.role} right={<span className="small muted num-face">#{p.ranking.indexOf(g.theme) + 1}</span>} />
               ))}
             </div>
           </GlassCard>
@@ -479,13 +483,14 @@ function PairsView({ people }: { people: Person[] }) {
     );
   return (
     <>
+      <style>{`@media (max-width: 560px){ .pair{ grid-template-columns: minmax(0, 1fr) auto !important; } .pair > :last-child{ grid-column: 1 / -1; } }`}</style>
       <p className="muted">People whose strongest themes overlap the most. Great for pairing up, mentoring or simply a coffee.</p>
       <div className="cards" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(420px, 100%), 1fr))' }}>
         {pairs.map((pr) => (
           <GlassCard key={`${pr.a.id}-${pr.b.id}`} interactive className="pad-sm stack" style={{ gap: 14 }}>
-            <div className="row wrap-sm" style={{ flexWrap: 'nowrap', justifyContent: 'space-between' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)', gap: 14, alignItems: 'center' }} className="pair">
               <PersonLine p={pr.a} sub={pr.a.role} />
-              <span style={{ fontWeight: 800, fontSize: '1.4rem', color: 'var(--navy)', padding: '0 8px' }}>{percent(pr.score)}</span>
+              <span className="num-face" style={{ fontWeight: 700, fontSize: '1.5rem', color: 'var(--navy)' }}>{percent(pr.score)}</span>
               <div style={{ flex: 1 }}>
                 <PersonLine p={pr.b} sub={pr.b.role} />
               </div>

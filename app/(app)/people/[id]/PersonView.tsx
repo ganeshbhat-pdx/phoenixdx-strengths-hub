@@ -12,10 +12,10 @@ import RankList from './RankList';
 
 export default function PersonView({ p, people, canEdit }: { p: Person; people: Person[]; canEdit: boolean }) {
   const mix = personDomainMix(p);
-  const similar = mostSimilarTo(p, people, 4);
+  const similar = mostSimilarTo(p, people, 3);
 
   return (
-    <div className="stack" style={{ gap: 28 }}>
+    <div className="stack" style={{ gap: 'var(--gap)' }}>
       <FadeIn>
         <GlassCard className="pad">
           <div className="spread" style={{ alignItems: 'flex-start' }}>
@@ -60,17 +60,17 @@ export default function PersonView({ p, people, canEdit }: { p: Person; people: 
       </FadeIn>
 
       <div className="grid-2 wide-left">
-        <GlassCard className="pad stack" style={{ alignContent: 'start' }}>
+        <GlassCard className="pad col">
           <h2>Top five themes</h2>
           <div className="stack" style={{ gap: 14 }}>
             {p.ranking.slice(0, 5).map((t, i) => {
               const th = findTheme(t)!;
               const d = DOMAINS.find((x) => x.id === th.domain)!;
               return (
-                <div key={t} className="row wrap-sm" style={{ flexWrap: 'nowrap', gap: '6px 16px', alignItems: 'flex-start' }}>
+                <div key={t} className="theme-line">
                   <ThemeChip name={t} rank={i + 1} size="lg" />
                   <div>
-                    <p style={{ color: 'var(--navy)', fontWeight: 600 }}>{th.blurb}</p>
+                    <p style={{ color: 'var(--navy)', fontWeight: 600, lineHeight: 1.4 }}>{th.blurb}</p>
                     <p className="small" style={{ color: d.colour, fontWeight: 700 }}>
                       {d.name}
                     </p>
@@ -79,14 +79,15 @@ export default function PersonView({ p, people, canEdit }: { p: Person; people: 
               );
             })}
           </div>
+          <div className="stack foot" style={{ gap: 14, paddingTop: 10 }}>
+            <h3>Domain mix</h3>
+            <DomainBar mix={mix} />
+          </div>
         </GlassCard>
         <GlassCard className="pad stack" style={{ justifyItems: 'center', alignContent: 'start' }}>
           <h2 style={{ justifySelf: 'start' }}>Strengths bloom</h2>
           <Bloom petals={personPetals(p)} label={`${p.name}’s themes`} />
           <p className="small muted">Longer petals sit higher in {p.name.split(' ')[0]}’s ranking. Point to a petal to see its theme.</p>
-          <div style={{ width: '100%' }}>
-            <DomainBar mix={mix} />
-          </div>
         </GlassCard>
       </div>
 
@@ -106,17 +107,19 @@ export default function PersonView({ p, people, canEdit }: { p: Person; people: 
               Run the match
             </Link>
           </div>
-          <div className="cards" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
+          <div className="cards" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))' }}>
             {similar.map((s) => (
-              <Link key={s.b.id} href={`/people/${s.b.id}`} style={{ textDecoration: 'none' }}>
-                <GlassCard interactive className="pad-sm stack" style={{ gap: 12, background: 'rgba(255,255,255,.7)' }}>
+              <Link key={s.b.id} href={`/people/${s.b.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
+                <GlassCard interactive className="pad-sm stack" style={{ gap: 16, height: '100%', background: 'rgba(255,255,255,.7)' }}>
                   <div className="row" style={{ flexWrap: 'nowrap' }}>
                     <Avatar name={s.b.name} ranking={s.b.ranking} size={48} />
-                    <div>
-                      <strong style={{ color: 'var(--navy)' }}>{s.b.name}</strong>
-                      <p className="small muted">{s.b.role}</p>
+                    <div style={{ minWidth: 0 }}>
+                      <strong className="clip" style={{ display: 'block', color: 'var(--navy)' }}>
+                        {s.b.name}
+                      </strong>
+                      <p className="small muted clip">{s.b.role}</p>
                     </div>
-                    <span style={{ marginLeft: 'auto', fontWeight: 800, color: 'var(--navy)', fontSize: '1.2rem' }}>{percent(s.score)}</span>
+                    <span className="num-face" style={{ marginLeft: 'auto', fontWeight: 700, color: 'var(--navy)', fontSize: '1.3rem' }}>{percent(s.score)}</span>
                   </div>
                   <div className="chips">
                     {s.shared.length ? s.shared.map((t) => <ThemeChip key={t} name={t} />) : <span className="small muted">Similar top ten</span>}

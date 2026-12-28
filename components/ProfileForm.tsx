@@ -127,7 +127,7 @@ export default function ProfileForm({ mode, employeeId, initial, onBehalf, teams
   const ranking = manual ? manualTop.filter(Boolean) : v.ranking;
 
   return (
-    <form onSubmit={save} className="stack" style={{ gap: 24 }}>
+    <form onSubmit={save} className="stack" style={{ gap: 'var(--gap)' }}>
       <GlassCard className="pad stack">
         <div className="spread">
           <h2>1. Your CliftonStrengths report</h2>

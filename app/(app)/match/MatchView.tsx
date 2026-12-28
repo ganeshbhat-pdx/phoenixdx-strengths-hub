@@ -8,6 +8,7 @@ import { themeColour } from '@/lib/strengths';
 import GlassCard from '@/components/GlassCard';
 import ThemeChip from '@/components/ThemeChip';
 import Avatar, { initials } from '@/components/Avatar';
+import Cells from '@/components/Cells';
 import styles from './match.module.css';
 
 type Phase = 'idle' | 'searching' | 'found';
@@ -77,6 +78,7 @@ export default function MatchView({ people, myId, startId }: { people: Person[];
 
       <div className={`glass dark ${styles.stage}`}>
         <div className={styles.stageGlow} aria-hidden />
+        <Cells tone="dark" count={10} seed={11} />
         {me ? (
           <Stage key={`${me.id}-${run}`} me={me} match={phase === 'found' ? match : undefined} phase={phase} others={others} reduce={!!reduce} />
         ) : (
@@ -122,7 +124,7 @@ export default function MatchView({ people, myId, startId }: { people: Person[];
 
 function Intro({ children }: { children: React.ReactNode }) {
   return (
-    <div className="stack" style={{ gap: 24 }}>
+    <div className="stack" style={{ gap: 'var(--gap)' }}>
       <div className="stack" style={{ gap: 8 }}>
         <span className="eyebrow">Match</span>
         <h1>Find your closest match</h1>
@@ -138,7 +140,7 @@ function Bubble({ p, size, ring }: { p: Person; size: number; ring?: boolean }) 
   const b = themeColour(p.ranking[1]);
   return (
     <div
-      className={styles.bubble}
+      className={`${styles.bubble} cell`}
       style={{
         width: size,
         height: size,
@@ -356,7 +358,7 @@ function Result({ me, pair, rank, total, onNext, onAgain }: { me: Person; pair: 
           </div>
         </div>
         <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: '3.2rem', fontWeight: 800, color: 'var(--navy)', lineHeight: 1, letterSpacing: '-0.04em' }}>{percent(pair.score)}</div>
+          <div style={{ fontFamily: 'var(--display)', fontSize: '3.4rem', fontWeight: 700, color: 'var(--navy)', lineHeight: 1, letterSpacing: '-0.03em' }}>{percent(pair.score)}</div>
           <div className="small muted" style={{ fontWeight: 600 }}>
             overlap in top ten
           </div>

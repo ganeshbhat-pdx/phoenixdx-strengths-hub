@@ -40,7 +40,7 @@ export default function DirectoryView({ people, myId, isAdmin }: { people: Perso
   }, [people, q, team, themeFilter, sort]);
 
   return (
-    <div className="stack" style={{ gap: 28 }}>
+    <div className="stack" style={{ gap: 'var(--gap)' }}>
       <div className="spread">
         <div className="stack" style={{ gap: 8 }}>
           <span className="eyebrow">Directory</span>
@@ -144,9 +144,9 @@ export default function DirectoryView({ people, myId, isAdmin }: { people: Perso
 
 function PersonCard({ p, mine }: { p: Person; mine: boolean }) {
   return (
-    <GlassCard interactive className="pad-sm" style={{ height: '100%', display: 'grid', gap: 16, alignContent: 'start' }}>
-      <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
-        <Avatar name={p.name} ranking={p.ranking} size={60} />
+    <GlassCard interactive className="pad-sm col">
+      <div className="row" style={{ flexWrap: 'nowrap' }}>
+        <Avatar name={p.name} ranking={p.ranking} size={72} />
         <div style={{ minWidth: 0, flex: 1 }}>
           <h3 style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <Link href={`/people/${p.id}`} style={{ color: 'inherit', textDecoration: 'none' }}>
@@ -158,8 +158,8 @@ function PersonCard({ p, mine }: { p: Person; mine: boolean }) {
               </span>
             )}
           </h3>
-          <p style={{ fontWeight: 600, color: 'var(--navy)' }}>{p.role}</p>
-          <p className="muted">{p.team}</p>
+          <p className="clip" style={{ fontWeight: 600, color: 'var(--navy)' }}>{p.role}</p>
+          <p className="muted clip">{p.team}</p>
         </div>
       </div>
       <div className="chips">
@@ -167,7 +167,7 @@ function PersonCard({ p, mine }: { p: Person; mine: boolean }) {
           <ThemeChip key={t} name={t} rank={i + 1} />
         ))}
       </div>
-      <div style={{ display: 'grid', gap: 6 }} className="small">
+      <div style={{ display: 'grid', gap: 8 }} className="small foot">
         {p.email && (
           <a href={`mailto:${p.email}`} style={{ display: 'inline-flex', gap: 8, alignItems: 'center', wordBreak: 'break-all' }}>
             <Mail size={18} aria-hidden /> {p.email}

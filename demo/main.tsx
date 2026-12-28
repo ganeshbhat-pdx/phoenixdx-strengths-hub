@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { ChevronDown, ListChecks, RotateCcw } from 'lucide-react';
+import { ChevronDown, ListChecks, LogOut, RotateCcw } from 'lucide-react';
 import '../app/globals.css';
 import './demo.css';
 import Link from './shims/next-link';
@@ -9,6 +9,7 @@ import { navigate, useRoute } from './shims/router';
 import { resetDemo, useStore, VISITOR } from './store';
 import { sampleReport } from './sample-report';
 import Nav from '../components/Nav';
+import Magnetic from '../components/Magnetic';
 import LiquidBackground from '../components/LiquidBackground';
 import LoginForm from '../app/login/LoginForm';
 import FloatingOrbs from '../app/login/FloatingOrbs';
@@ -64,11 +65,23 @@ const STOPS = [
 
 function DemoGuide() {
   const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
   return (
-    <div className="guide">
+    <div className="guide" ref={box}>
       <AnimatePresence>
         {open && (
-          <motion.div className="guide-panel" initial={{ opacity: 0, y: 14, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.97 }}>
+          <motion.div className="guide-panel" initial={{ opacity: 0, y: -10, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -8, scale: 0.97 }}>
             <p>A demo of the website version. The 40 people are made up, and anything you add stays in this browser.</p>
             <ol>
               {STOPS.map(([href, label]) => (
@@ -89,11 +102,20 @@ function DemoGuide() {
             >
               <RotateCcw size={18} aria-hidden /> Start the demo again
             </button>
+            <button
+              className="btn btn-glass guide-signout"
+              onClick={() => {
+                fetch('/api/auth/logout', { method: 'POST' });
+                navigate('/login');
+              }}
+            >
+              <LogOut size={18} aria-hidden /> Sign out
+            </button>
           </motion.div>
         )}
       </AnimatePresence>
-      <button className="guide-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? <ChevronDown size={20} aria-hidden /> : <ListChecks size={20} aria-hidden />} Guide
+      <button className="guide-btn" aria-label="Demo guide" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? <ChevronDown size={20} aria-hidden /> : <ListChecks size={20} aria-hidden />} <span>Guide</span>
       </button>
     </div>
   );
@@ -116,6 +138,7 @@ function App() {
       <>
         <LiquidBackground tone="dark" />
         <FloatingOrbs />
+        <Magnetic />
         <main style={{ position: 'relative', zIndex: 1, minHeight: '100vh', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', placeItems: 'center', padding: '40px 20px' }}>
           <LoginForm next="/" domains={['example.com']} demo={VISITOR} />
         </main>
@@ -124,14 +147,14 @@ function App() {
   return (
     <>
       <LiquidBackground />
-      <Nav userName={VISITOR.name} />
+      <Magnetic />
+      <Nav userName={VISITOR.name} extra={<DemoGuide />} />
       <main className="shell">
         <motion.div key={route.path.split('?')[0]} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }}>
           <Screen route={route} />
         </motion.div>
       </main>
       <footer className="footer">Demo with made-up people and results. CliftonStrengths® is a trademark of Gallup, Inc.</footer>
-      <DemoGuide />
     </>
   );
 }
