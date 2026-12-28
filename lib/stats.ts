@@ -11,6 +11,8 @@ export interface Person {
   testDate: string | null;
   ranking: string[];
   hasReport?: boolean;
+  /** Where the report opens, when it isn't served by the site itself (the Claude plugin links to Google Drive). */
+  reportUrl?: string;
 }
 
 export const TOP = 5;

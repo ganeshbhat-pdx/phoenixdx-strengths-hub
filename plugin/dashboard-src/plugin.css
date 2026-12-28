@@ -1,0 +1,88 @@
+/* Only what the dashboard adds on top of the website's styles. */
+:root { color-scheme: light; }
+body { overflow-x: clip; }
+.shell.single { padding-top: 40px; }
+
+.plugin-nav { gap: 6px; }
+.plugin-nav ul a { padding: 0 14px; }
+.brand-words { white-space: nowrap; }
+.data-link { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: var(--navy); background: rgba(5, 19, 39, 0.06); flex: none; }
+.data-link:hover { background: rgba(5, 19, 39, 0.12); }
+.data-link.on { background: var(--navy); color: #fff; }
+.data-link i { position: absolute; right: 9px; top: 9px; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #fff; background: #f59e0b; }
+.data-link i.live { background: #0e9f6e; }
+@media (max-width: 1240px) { .brand-words { display: none; } }
+@media (max-width: 1040px) { .plugin-nav ul a > span:last-child { display: none; } }
+@media (max-width: 560px) {
+  .plugin-nav { padding: 6px !important; gap: 2px !important; justify-content: space-between; }
+  .plugin-nav > a:first-child { display: none; }
+  .plugin-nav ul { flex: 1; justify-content: space-between; gap: 0; }
+  .plugin-nav ul a { padding: 0 11px; min-height: 44px; }
+  .data-link { width: 42px; height: 44px; }
+}
+
+.status-line { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin-bottom: 20px; font-size: 0.9rem; font-weight: 600; color: var(--slate); }
+.status-line button { display: inline-flex; gap: 6px; align-items: center; min-height: 36px; border: 0; background: none; color: var(--link); font: inherit; cursor: pointer; }
+
+.board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.board > .wide { grid-column: 1 / -1; }
+.compare-row { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: 8px 24px; align-items: center; }
+.top-theme { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 16px; align-items: start; }
+.card-tools { display: flex; gap: 4px; flex: none; }
+.card-tools button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(5, 19, 39, 0.06); color: var(--navy); cursor: pointer; }
+.card-tools button:hover { background: rgba(5, 19, 39, 0.14); }
+.card-tools button:disabled { opacity: 0.35; cursor: default; }
+
+.ask-stage { min-height: 420px; display: grid; place-items: center; border-radius: 40px; padding: 48px 28px; background: radial-gradient(110% 90% at 50% 30%, rgba(18, 46, 92, 0.98), rgba(4, 12, 26, 1)) !important; }
+.ask-orbs { position: absolute !important; inset: 0; opacity: 0.8; }
+.ask-orbs span { position: absolute; border-radius: 50%; transform: translateX(-50%); }
+.ask-inner { width: min(780px, 100%); display: grid; gap: 28px; text-align: center; }
+.ask-inner h1 { color: #fff; text-shadow: 0 2px 24px rgba(4, 12, 26, 0.9); text-wrap: balance; }
+.ask-box { display: flex; align-items: flex-end; gap: 10px; padding: 10px; border-radius: 34px; background: rgba(255, 255, 255, 0.96); box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.7); }
+.ask-box:focus-within { box-shadow: 0 0 0 4px rgba(140, 198, 237, 0.7), 0 24px 60px -20px rgba(0, 0, 0, 0.7); }
+.ask-box textarea { flex: 1; min-width: 0; border: 0; outline: 0; resize: none; background: none; font: inherit; font-size: 1.15rem; color: var(--navy); padding: 10px 14px; field-sizing: content; max-height: 160px; }
+.ask-box textarea::placeholder { color: var(--slate-soft); }
+.ask-send { flex: none; width: 50px; height: 50px; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--red); color: #fff; cursor: pointer; }
+.ask-send:disabled { background: #c3cad4; cursor: default; }
+.ask-examples { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.ask-examples button { min-height: 46px; padding: 8px 18px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.28); background: rgba(10, 28, 58, 0.85); color: #fff; font: inherit; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+.ask-examples button:hover { background: rgba(53, 116, 227, 0.75); }
+.ask-status { color: #fff; font-size: 1.1rem; min-height: 46px; }
+.follow { white-space: normal; text-align: left; font-size: 0.95rem; padding: 10px 20px; }
+
+.data-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.files { list-style: none; margin: 0; padding: 0; max-height: 620px; overflow-y: auto; }
+.files li { display: flex; gap: 14px; align-items: center; padding: 13px 10px; border-bottom: 1px solid var(--hairline); border-radius: 10px; color: var(--navy); font-weight: 600; }
+.files li > :last-child { min-width: 0; overflow-wrap: anywhere; }
+
+.toast-spot { position: fixed; z-index: 60; bottom: 24px; left: 16px; right: 16px; display: grid; justify-items: center; pointer-events: none; }
+.toast { pointer-events: auto; display: flex; gap: 16px; align-items: center; padding: 14px 16px; border-radius: 26px; background: rgba(255, 255, 255, 0.95); color: var(--slate); max-width: 520px; }
+.toast strong { color: var(--navy); }
+.toast button { width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(5, 19, 39, 0.06); display: grid; place-items: center; cursor: pointer; flex: none; }
+
+.gate { display: grid; justify-items: center; text-align: center; gap: 14px; padding: 80px 20px; }
+.gate-orb { width: 96px; height: 96px; border-radius: 50%; margin-bottom: 12px; background: radial-gradient(circle at 30% 26%, rgba(255, 255, 255, 0.85), transparent 42%), linear-gradient(135deg, #7c3aed, #0a8fd8 60%, #0e9f6e); box-shadow: 0 20px 50px -14px #0a8fd8; }
+
+@media (max-width: 860px) {
+  .board, .data-grid { grid-template-columns: minmax(0, 1fr); }
+  .compare-row, .top-theme { grid-template-columns: minmax(0, 1fr); }
+}
+/* The website's comparison cards ask for 380 to 420px; let them fit a phone. */
+.cards > * { min-width: 0; }
+@media (max-width: 560px) {
+  .cards { grid-template-columns: minmax(0, 1fr) !important; }
+  .glass.pad { padding: 22px; }
+  .ask-stage { border-radius: 30px; padding: 36px 16px; }
+}
+/* Side-by-side cards with their own column widths still stack on a narrow page. */
+@media (max-width: 980px) { .grid-2[style] { grid-template-columns: minmax(0, 1fr) !important; } }
+.shell label:has(> input) { min-width: 0; }
+.shell label > input { min-width: 0; }
+/* Beside a chat the page is about 720px wide: keep the names, under the icons. */
+@media (min-width: 561px) and (max-width: 1040px) {
+  .plugin-nav ul a { flex-direction: column; gap: 1px; padding: 5px 10px; justify-content: center; border-radius: 20px; min-height: 52px; }
+  .plugin-nav ul a > span:last-child { display: inline; font-size: 0.72rem; }
+  .plugin-nav ul a > span:first-child:not(:last-child) { border-radius: 20px; }
+  .plugin-nav { border-radius: 28px !important; }
+}
+@media (min-width: 561px) and (max-width: 700px) { .plugin-nav ul a { padding: 5px 6px; } }

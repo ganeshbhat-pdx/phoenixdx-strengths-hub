@@ -34,7 +34,7 @@ type ViewId = (typeof VIEWS)[number]['id'];
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-export default function HubView({ people, initial }: { people: Person[]; initial: { view?: string; theme?: string; domain?: string } }) {
+export default function HubView({ people, initial, syncUrl = true }: { people: Person[]; initial: { view?: string; theme?: string; domain?: string }; syncUrl?: boolean }) {
   const [view, setView] = useState<ViewId>((VIEWS.find((v) => v.id === initial.view)?.id ?? 'company') as ViewId);
   const [themeName, setThemeName] = useState(findTheme(initial.theme ?? '')?.name ?? 'Achiever');
   const [domainId, setDomainId] = useState<DomainId>((DOMAINS.find((d) => d.id === initial.domain)?.id ?? 'influencing') as DomainId);
@@ -42,11 +42,12 @@ export default function HubView({ people, initial }: { people: Person[]; initial
 
   // Keep the address bar in step so a view can be bookmarked or shared.
   useEffect(() => {
+    if (!syncUrl) return;
     const q = new URLSearchParams({ view });
     if (view === 'theme') q.set('theme', themeName);
     if (view === 'domain') q.set('domain', domainId);
     window.history.replaceState(null, '', `/hub?${q}`);
-  }, [view, themeName, domainId]);
+  }, [view, themeName, domainId, syncUrl]);
 
   return (
     <div className="stack" style={{ gap: 28 }}>
@@ -263,7 +264,7 @@ function CompareView({ people, by }: { people: Person[]; by: 'team' | 'role' }) 
   );
 }
 
-function Heatmap({ groups }: { groups: Map<string, Person[]> }) {
+export function Heatmap({ groups }: { groups: Map<string, Person[]> }) {
   const rows = [...groups.entries()];
   return (
     <div style={{ overflowX: 'auto', paddingBottom: 6 }}>
