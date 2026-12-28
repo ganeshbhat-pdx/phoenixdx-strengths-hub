@@ -28,7 +28,7 @@ export default function DirectoryView({ people, myId, isAdmin }: { people: Perso
       .filter(
         (p) =>
           !needle ||
-          [p.name, p.role, p.team, p.email, ...p.ranking.slice(0, 5)].some((v) => v.toLowerCase().includes(needle)),
+          [p.name, p.role, p.team, p.email, p.chapter ?? '', ...p.ranking.slice(0, 5)].some((v) => v.toLowerCase().includes(needle)),
       )
       .sort((a, b) =>
         sort === 'team'
@@ -52,14 +52,14 @@ export default function DirectoryView({ people, myId, isAdmin }: { people: Perso
         <div className="row">
           {myId ? (
             <Link href={`/people/${myId}/edit`} className="btn btn-glass btn-lg">
-              <Pencil size={20} aria-hidden /> Update my results
+              <Pencil size={20} aria-hidden /> Update my card
             </Link>
           ) : (
-            <Link href="/directory/new" className="btn btn-primary btn-lg">
+            <Link href="/directory/new" className={`btn btn-lg ${isAdmin ? 'btn-glass' : 'btn-primary'}`}>
               <Plus size={22} aria-hidden /> Add my results
             </Link>
           )}
-          {isAdmin && myId && (
+          {isAdmin && (
             <Link href="/directory/new?for=other" className="btn btn-primary btn-lg">
               <Plus size={22} aria-hidden /> Add a colleague
             </Link>
@@ -146,7 +146,7 @@ function PersonCard({ p, mine }: { p: Person; mine: boolean }) {
   return (
     <GlassCard interactive className="pad-sm col">
       <div className="row" style={{ flexWrap: 'nowrap' }}>
-        <Avatar name={p.name} ranking={p.ranking} size={72} />
+        <Avatar name={p.name} ranking={p.ranking} photo={p.photo} size={72} />
         <div style={{ minWidth: 0, flex: 1 }}>
           <h3 style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <Link href={`/people/${p.id}`} style={{ color: 'inherit', textDecoration: 'none' }}>
@@ -158,8 +158,8 @@ function PersonCard({ p, mine }: { p: Person; mine: boolean }) {
               </span>
             )}
           </h3>
-          <p className="clip" style={{ fontWeight: 600, color: 'var(--navy)' }}>{p.role}</p>
-          <p className="muted clip">{p.team}</p>
+          <p className="clip" style={{ fontWeight: 600, color: 'var(--navy)' }}>{p.role || 'Role not added yet'}</p>
+          <p className="muted clip">{p.team || 'Team not added yet'}</p>
         </div>
       </div>
       <div className="chips">

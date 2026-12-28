@@ -10,5 +10,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   if (!row) notFound();
   const people = await listPeople();
   const p = people.find((x) => x.id === row.id)!;
-  return <PersonView p={p} people={people} canEdit={row.userId === user.id || user.isAdmin} />;
+  const mine = row.userId === user.id;
+  const canEdit = mine || user.isAdmin;
+  return <PersonView p={p} people={people} canEdit={canEdit} mine={mine} history={canEdit ? row.history.map(({ testDate, ranking }) => ({ testDate, ranking })) : []} />;
 }

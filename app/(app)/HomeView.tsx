@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, Sparkles, Upload } from 'lucide-react';
+import { ArrowRight, Sparkles, Upload, UserCheck } from 'lucide-react';
 import { groupBy, groupDomainMix, themeCounts, percent, type Person } from '@/lib/stats';
 import Sphere from '@/components/Sphere';
 import Cells from '@/components/Cells';
@@ -8,10 +8,14 @@ import { THEMES } from '@/lib/strengths';
 import GlassCard from '@/components/GlassCard';
 import ThemeChip from '@/components/ThemeChip';
 import { DomainRing, ThemeBars, DomainBar, DomainLegend, FadeIn } from '@/components/viz';
+import CardPrompt from '@/components/CardPrompt';
+import { AssessmentLink } from '@/components/GetStarted';
+import { cardWaitingFor } from '@/lib/cards';
 import EmptyState from '@/components/EmptyState';
 
-export default function HomeView({ userName, people, myId }: { userName: string; people: Person[]; myId: number | null }) {
+export default function HomeView({ userName, email, people, myId }: { userName: string; email: string; people: Person[]; myId: number | null }) {
   const myPerson = people.find((p) => p.id === myId);
+  const waiting = myPerson ? null : cardWaitingFor(email, people);
   const counts = themeCounts(people);
   const teams = groupBy(people, 'team');
   const present = counts.filter((c) => c.count > 0).length;
@@ -36,6 +40,10 @@ export default function HomeView({ userName, people, myId }: { userName: string;
                 <Link href="/match" className="btn btn-primary">
                   <Sparkles size={22} aria-hidden /> Find my closest match
                 </Link>
+              ) : waiting ? (
+                <Link href={`/people/${waiting.id}`} className="btn btn-primary">
+                  <UserCheck size={22} aria-hidden /> See my card
+                </Link>
               ) : (
                 <Link href="/directory/new" className="btn btn-primary">
                   <Upload size={22} aria-hidden /> Add my results
@@ -49,6 +57,19 @@ export default function HomeView({ userName, people, myId }: { userName: string;
           <Sphere people={people} myId={myId} />
         </section>
       </FadeIn>
+
+      <CardPrompt people={people} myId={myId} email={email} />
+      {!myPerson && !waiting && (
+        <GlassCard className="pad-sm">
+          <div className="spread">
+            <div className="stack" style={{ gap: 4, flex: '1 1 380px' }}>
+              <h3>New here?</h3>
+              <p>Take the CliftonStrengths assessment first, then come back and add your report. You’ll need an access code, which HR can give you.</p>
+            </div>
+            <AssessmentLink />
+          </div>
+        </GlassCard>
+      )}
 
       {people.length === 0 ? (
         <EmptyState />

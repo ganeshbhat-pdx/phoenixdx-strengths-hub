@@ -151,7 +151,7 @@ function Bubble({ p, size, ring }: { p: Person; size: number; ring?: boolean }) 
         outlineOffset: ring ? 4 : undefined,
       }}
     >
-      {initials(p.name)}
+      {p.photo ? <img src={p.photo} alt="" className="face" style={{ '--in': `${size * 0.045}px` } as React.CSSProperties} /> : initials(p.name)}
     </div>
   );
 }
@@ -338,16 +338,16 @@ function Result({ me, pair, rank, total, onNext, onAgain }: { me: Person; pair: 
     <GlassCard className="pad stack" style={{ gap: 24 }}>
       <div className="spread" style={{ alignItems: 'flex-start' }}>
         <div className="row wrap-sm" style={{ gap: 20, flexWrap: 'nowrap' }}>
-          <Avatar name={them.name} ranking={them.ranking} size={88} />
+          <Avatar name={them.name} ranking={them.ranking} photo={them.photo} size={88} />
           <div className="stack" style={{ gap: 6 }}>
             <span className="eyebrow">{rank === 0 ? 'Closest match' : `Match number ${rank + 1}`}</span>
             <h2 style={{ fontSize: '2rem' }}>{them.name}</h2>
             <div className="row" style={{ gap: '6px 20px', fontWeight: 600, color: 'var(--navy)' }}>
               <span className="row" style={{ gap: 8 }}>
-                <Briefcase size={20} aria-hidden /> {them.role}
+                <Briefcase size={20} aria-hidden /> {them.role || 'Role not added yet'}
               </span>
               <span className="row" style={{ gap: 8 }}>
-                <Users size={20} aria-hidden /> {them.team}
+                <Users size={20} aria-hidden /> {them.team || 'Team not added yet'}
               </span>
             </div>
             {them.email && (

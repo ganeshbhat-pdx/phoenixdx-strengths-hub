@@ -11,6 +11,12 @@ export interface Person {
   testDate: string | null;
   ranking: string[];
   hasReport?: boolean;
+  /** Address of the profile photo, when there is one. */
+  photo?: string | null;
+  /** The craft they belong to, such as "Dev: Mobile". Everything before the colon groups related chapters. */
+  chapter?: string;
+  /** Email of the person they report to. */
+  manager?: string;
 }
 
 export const TOP = 5;
@@ -107,7 +113,7 @@ export function signatureThemes(group: Person[], everyone: Person[], n = TOP, li
     .slice(0, limit);
 }
 
-export function groupBy(people: Person[], key: 'team' | 'role'): Map<string, Person[]> {
+export function groupBy(people: Person[], key: 'team' | 'role' | 'chapter'): Map<string, Person[]> {
   const m = new Map<string, Person[]>();
   for (const p of people) {
     const k = p[key]?.trim() || 'Not set';

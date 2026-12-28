@@ -11,7 +11,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <>
       <LiquidBackground />
       <Magnetic />
-      <Nav userName={user.name} />
+      <Nav userName={user.name} isAdmin={user.isAdmin} />
       <main className="shell">{children}</main>
       <footer className="footer">Confidential · Internal to PhoenixDX® · CliftonStrengths® is a trademark of Gallup, Inc.</footer>
     </>

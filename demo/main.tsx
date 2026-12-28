@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { ChevronDown, ListChecks, LogOut, RotateCcw } from 'lucide-react';
+import { ChevronDown, ListChecks, LogOut, Repeat, RotateCcw } from 'lucide-react';
 import '../app/globals.css';
 import './demo.css';
 import Link from './shims/next-link';
 import { navigate, useRoute } from './shims/router';
-import { resetDemo, useStore, VISITOR } from './store';
+import { HR, nameOf, resetDemo, signInAs, useStore, VISITOR } from './store';
+import { sampleFolder, sampleOrgFile } from './samples';
+import HrView from '../app/(app)/hr/HrView';
 import { sampleReport } from './sample-report';
 import Nav from '../components/Nav';
 import Magnetic from '../components/Magnetic';
@@ -22,7 +24,10 @@ import PersonView from '../app/(app)/people/[id]/PersonView';
 import { EditProfile, NewProfile } from '../components/ProfilePages';
 
 function Screen({ route }: { route: { path: string } }) {
-  const { people, mine } = useStore();
+  const { people, who, hr } = useStore();
+  const email = who!;
+  const mine = people.find((p) => p.email === email) ?? null;
+  const isAdmin = hr.includes(email);
   const { pathname, searchParams: q } = new URL(route.path, 'http://demo');
   const hub = useMemo(() => {
     const p = new URL(route.path, 'http://demo').searchParams;
@@ -32,15 +37,34 @@ function Screen({ route }: { route: { path: string } }) {
   const m = pathname.match(/^\/people\/(\d+)(\/edit)?$/);
   if (m) {
     const p = people.find((x) => x.id === Number(m[1]));
-    if (!p) return <DirectoryView people={people} myId={myId} isAdmin={false} />;
-    if (m[2] && p.id === myId) return <EditProfile person={p} people={people} mine />;
-    return <PersonView key={p.id} p={p} people={people} canEdit={p.id === myId} />;
+    if (!p) return <DirectoryView people={people} myId={myId} isAdmin={isAdmin} />;
+    const canEdit = p.id === myId || isAdmin;
+    if (m[2] && canEdit) return <EditProfile key={p.id} person={p} people={people} mine={p.id === myId} isAdmin={isAdmin} sampleReport={email === VISITOR.email ? sampleReport : undefined} />;
+    return <PersonView key={p.id} p={p} people={people} canEdit={canEdit} mine={p.id === myId} history={canEdit ? p.history : []} />;
   }
   switch (pathname) {
     case '/directory':
-      return <DirectoryView people={people} myId={myId} isAdmin={false} />;
+      return <DirectoryView people={people} myId={myId} isAdmin={isAdmin} />;
     case '/directory/new':
-      return mine ? <EditProfile person={mine} people={people} mine /> : <NewProfile people={people} user={VISITOR} sampleReport={sampleReport} />;
+      if (isAdmin && (q.get('for') || mine)) return <NewProfile key="other" people={people} user={{ name: nameOf(email), email }} onBehalf />;
+      return mine ? <EditProfile person={mine} people={people} mine isAdmin={isAdmin} /> : <NewProfile people={people} user={{ name: nameOf(email), email }} sampleReport={sampleReport} />;
+    case '/hr':
+      if (isAdmin)
+        return (
+          <HrView
+            people={people}
+            hr={hr.map((e) => ({ email: e, name: people.find((p) => p.email === e)?.name ?? '', fixed: e === email }))}
+            me={email}
+            sampleFolder={sampleFolder}
+            sampleOrg={sampleOrgFile}
+            after={
+              <button className="btn btn-glass" onClick={() => switchTo(VISITOR.email)}>
+                See what Alex sees
+              </button>
+            }
+          />
+        );
+      return <HomeView userName={nameOf(email)} email={email} people={people} myId={myId} />;
     case '/hub':
       return <HubView people={people} initial={hub} />;
     case '/match': {
@@ -50,13 +74,21 @@ function Screen({ route }: { route: { path: string } }) {
     case '/constellation':
       return <Constellation people={people} myId={myId} />;
     default:
-      return <HomeView userName={VISITOR.name} people={people} myId={myId} />;
+      return <HomeView userName={nameOf(email)} email={email} people={people} myId={myId} />;
   }
 }
 
+function switchTo(email: string) {
+  signInAs(email);
+  navigate('/');
+}
+
+const HR_STOPS = [
+  ['/hr', 'Add a whole folder of reports'],
+  ['/hub?view=org', 'See the org chart'],
+];
+const OWN_STOPS = [['/directory/new', 'Add results from a report']];
 const STOPS = [
-  ['/', 'Home'],
-  ['/directory/new', 'Add results from a report'],
   ['/directory', 'Browse the directory'],
   ['/hub?view=teams', 'Compare two teams'],
   ['/match', 'Find a closest match'],
@@ -64,6 +96,9 @@ const STOPS = [
 ];
 
 function DemoGuide() {
+  const { who, hr } = useStore();
+  const isHr = hr.includes(who!);
+  const other = isHr ? VISITOR : HR;
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -82,9 +117,11 @@ function DemoGuide() {
       <AnimatePresence>
         {open && (
           <motion.div className="guide-panel" initial={{ opacity: 0, y: -10, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -8, scale: 0.97 }}>
-            <p>A demo of the website version. The 40 people are made up, and anything you add stays in this browser.</p>
+            <p>
+              Signed in as <strong>{nameOf(who!)}</strong>, {isHr ? 'with HR access' : 'who can edit only their own card'}. Everyone here is made up, and anything you add stays in this browser.
+            </p>
             <ol>
-              {STOPS.map(([href, label]) => (
+              {[...(isHr ? HR_STOPS : OWN_STOPS), ...STOPS].map(([href, label]) => (
                 <li key={href}>
                   <Link href={href} onClick={() => setOpen(false)}>
                     {label}
@@ -92,6 +129,15 @@ function DemoGuide() {
                 </li>
               ))}
             </ol>
+            <button
+              className="btn btn-navy"
+              onClick={() => {
+                switchTo(other.email);
+                setOpen(false);
+              }}
+            >
+              <Repeat size={18} aria-hidden /> Switch to {other.name.split(' ')[0]} ({isHr ? 'everyone else' : 'HR'})
+            </button>
             <button
               className="btn btn-glass"
               onClick={() => {
@@ -123,7 +169,8 @@ function DemoGuide() {
 
 function App() {
   const route = useRoute();
-  const { signedIn } = useStore();
+  const { who, hr } = useStore();
+  const signedIn = !!who;
   useEffect(() => {
     if (signedIn && route.path === '/login') navigate('/');
   }, [signedIn, route]);
@@ -140,7 +187,10 @@ function App() {
         <FloatingOrbs />
         <Magnetic />
         <main style={{ position: 'relative', zIndex: 1, minHeight: '100vh', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', placeItems: 'center', padding: '40px 20px' }}>
-          <LoginForm next="/" domains={['example.com']} demo={VISITOR} />
+          <LoginForm next="/" domains={['example.com']} demo={[
+            { ...HR, label: 'HR', note: 'Can add and edit everyone' },
+            { ...VISITOR, label: 'Everyone else', note: 'Only their own card' },
+          ]} />
         </main>
       </>
     );
@@ -148,7 +198,7 @@ function App() {
     <>
       <LiquidBackground />
       <Magnetic />
-      <Nav userName={VISITOR.name} extra={<DemoGuide />} />
+      <Nav userName={nameOf(who!)} isAdmin={hr.includes(who!)} extra={<DemoGuide />} />
       <main className="shell">
         <motion.div key={route.path.split('?')[0]} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }}>
           <Screen route={route} />

@@ -17,8 +17,12 @@ import {
 } from '@/lib/stats';
 import { replaceUrl } from '@/lib/url';
 import TeamDuel from './TeamDuel';
+import PersonLine from './PersonLine';
+import { AskBar, Breakdown, OrgView } from './OrgView';
+import type { Answer } from '@/lib/org';
 import GlassCard from '@/components/GlassCard';
 import ThemeChip from '@/components/ThemeChip';
+import { jobLine } from '@/lib/cards';
 import Avatar from '@/components/Avatar';
 import EmptyState from '@/components/EmptyState';
 import { DomainBar, DomainRing, ThemeBars } from '@/components/viz';
@@ -27,6 +31,8 @@ const VIEWS = [
   { id: 'company', label: 'Whole company' },
   { id: 'teams', label: 'Compare by team' },
   { id: 'roles', label: 'Compare by role' },
+  { id: 'chapters', label: 'Compare by chapter' },
+  { id: 'org', label: 'Org chart' },
   { id: 'domain', label: 'Sort by domain (for example, Influencing for leadership)' },
   { id: 'theme', label: 'Spotlight one theme' },
   { id: 'groups', label: 'Groups who share a theme' },
@@ -40,12 +46,14 @@ export default function HubView({ people, initial }: { people: Person[]; initial
   const [view, setView] = useState<ViewId>((VIEWS.find((v) => v.id === initial.view)?.id ?? 'company') as ViewId);
   const [themeName, setThemeName] = useState(findTheme(initial.theme ?? '')?.name ?? 'Achiever');
   const [domainId, setDomainId] = useState<DomainId>((DOMAINS.find((d) => d.id === initial.domain)?.id ?? 'influencing') as DomainId);
+  const [answer, setAnswer] = useState<Answer | null>(null);
   const [depth, setDepth] = useState<5 | 10>(5);
 
   // Follow links that open another view while the hub is already showing.
   useEffect(() => {
     const v = VIEWS.find((x) => x.id === initial.view)?.id;
     if (v) setView(v);
+    setAnswer(null);
     const t = findTheme(initial.theme ?? '');
     if (t) setThemeName(t.name);
     const d = DOMAINS.find((x) => x.id === initial.domain);
@@ -68,11 +76,13 @@ export default function HubView({ people, initial }: { people: Person[]; initial
         <p className="lede">Pick a view to see how themes spread across PhoenixDX. Everything updates as people add results.</p>
       </div>
 
+      {people.length > 0 && <AskBar people={people} onAnswer={setAnswer} />}
+
       <GlassCard className="pad-sm unstick-sm" style={{ position: 'sticky', top: 92, zIndex: 20, background: 'rgba(255,255,255,.9)' }}>
         <div className="row" style={{ alignItems: 'end' }}>
           <label className="field" style={{ flex: '2 1 320px' }}>
             <span>View</span>
-            <select className="select" value={view} onChange={(e) => setView(e.target.value as ViewId)} style={{ fontSize: '1.1rem' }}>
+            <select className="select" value={view} onChange={(e) => (setView(e.target.value as ViewId), setAnswer(null))} style={{ fontSize: '1.1rem' }}>
               {VIEWS.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.label}
@@ -124,7 +134,7 @@ export default function HubView({ people, initial }: { people: Person[]; initial
       ) : (
         <AnimatePresence mode="wait">
           <motion.div
-            key={`${view}-${themeName}-${domainId}-${depth}`}
+            key={answer ? answer.title : `${view}-${themeName}-${domainId}-${depth}`}
             initial={{ opacity: 0, y: 16, filter: 'blur(6px)' }}
             animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
             exit={{ opacity: 0, y: -10, filter: 'blur(6px)' }}
@@ -132,31 +142,24 @@ export default function HubView({ people, initial }: { people: Person[]; initial
             className="stack"
             style={{ gap: 'var(--gap)' }}
           >
-            {view === 'company' && <CompanyView people={people} depth={depth} />}
-            {view === 'teams' && <CompareView people={people} by="team" />}
-            {view === 'roles' && <CompareView people={people} by="role" />}
-            {view === 'domain' && <DomainView people={people} d={domainId} />}
-            {view === 'theme' && <ThemeView people={people} name={themeName} />}
-            {view === 'groups' && <GroupsView people={people} depth={depth} />}
-            {view === 'pairs' && <PairsView people={people} />}
+            {answer ? (
+              <Breakdown answer={answer} everyone={people} />
+            ) : (
+              <>
+                {view === 'company' && <CompanyView people={people} depth={depth} />}
+                {view === 'teams' && <CompareView people={people} by="team" />}
+                {view === 'roles' && <CompareView people={people} by="role" />}
+                {view === 'domain' && <DomainView people={people} d={domainId} />}
+                {view === 'theme' && <ThemeView people={people} name={themeName} />}
+                {view === 'groups' && <GroupsView people={people} depth={depth} />}
+                {view === 'pairs' && <PairsView people={people} />}
+                {view === 'chapters' && (people.some((p) => p.chapter) ? <CompareView people={people.filter((p) => p.chapter)} by="chapter" /> : <OrgView people={[]} />)}
+                {view === 'org' && <OrgView people={people} />}
+              </>
+            )}
           </motion.div>
         </AnimatePresence>
       )}
-    </div>
-  );
-}
-
-function PersonLine({ p, right, sub }: { p: Person; right?: React.ReactNode; sub?: React.ReactNode }) {
-  return (
-    <div className="row" style={{ flexWrap: 'nowrap', gap: 14 }}>
-      <Avatar name={p.name} ranking={p.ranking} size={46} />
-      <div style={{ minWidth: 0, flex: 1 }}>
-        <Link href={`/people/${p.id}`} className="clip" style={{ display: 'block', fontWeight: 650, color: 'var(--navy)', textDecoration: 'none' }}>
-          {p.name}
-        </Link>
-        <div className="small muted clip">{sub ?? `${p.role} · ${p.team}`}</div>
-      </div>
-      {right}
     </div>
   );
 }
@@ -226,9 +229,9 @@ function CompanyView({ people, depth }: { people: Person[]; depth: number }) {
   );
 }
 
-function CompareView({ people, by }: { people: Person[]; by: 'team' | 'role' }) {
+function CompareView({ people, by }: { people: Person[]; by: 'team' | 'role' | 'chapter' }) {
   const groups = groupBy(people, by);
-  const word = by === 'team' ? 'team' : 'role';
+  const word = by;
   return (
     <>
       <TeamDuel groups={groups} word={word} />
@@ -237,7 +240,7 @@ function CompareView({ people, by }: { people: Person[]; by: 'team' | 'role' }) 
         <p className="muted">Each dot shows how many people in the {word} hold that theme in their top five. Bigger, stronger dots mean more people.</p>
         <Heatmap groups={groups} />
       </GlassCard>
-      <div className="cards" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(380px, 100%), 1fr))' }}>
+      <div className="cards" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(420px, 100%), 1fr))' }}>
         {[...groups.entries()].map(([name, members]) => {
           const sig = signatureThemes(members, people, 5, 4);
           return (
@@ -264,8 +267,8 @@ function CompareView({ people, by }: { people: Person[]; by: 'team' | 'role' }) 
               <span className="small muted foot">Themes this {word} holds more often than the company overall.</span>
               <div className="row" style={{ gap: 8 }}>
                 {members.slice(0, 14).map((m) => (
-                  <Link key={m.id} href={`/people/${m.id}`} title={`${m.name}, ${m.role}`}>
-                    <Avatar name={m.name} ranking={m.ranking} size={40} />
+                  <Link key={m.id} href={`/people/${m.id}`} title={`${m.name}, ${jobLine(m)}`}>
+                    <Avatar name={m.name} ranking={m.ranking} photo={m.photo} size={40} />
                   </Link>
                 ))}
                 {members.length > 14 && <span className="muted">+{members.length - 14}</span>}
@@ -463,7 +466,7 @@ function GroupsView({ people, depth }: { people: Person[]; depth: number }) {
             </p>
             <div className="stack" style={{ gap: 10 }}>
               {g.people.map((p) => (
-                <PersonLine key={p.id} p={p} sub={p.role} right={<span className="small muted num-face">#{p.ranking.indexOf(g.theme) + 1}</span>} />
+                <PersonLine key={p.id} p={p} sub={p.role || jobLine(p)} right={<span className="small muted num-face">#{p.ranking.indexOf(g.theme) + 1}</span>} />
               ))}
             </div>
           </GlassCard>
@@ -489,10 +492,10 @@ function PairsView({ people }: { people: Person[] }) {
         {pairs.map((pr) => (
           <GlassCard key={`${pr.a.id}-${pr.b.id}`} interactive className="pad-sm stack" style={{ gap: 14 }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)', gap: 14, alignItems: 'center' }} className="pair">
-              <PersonLine p={pr.a} sub={pr.a.role} />
+              <PersonLine p={pr.a} sub={pr.a.role || jobLine(pr.a)} />
               <span className="num-face" style={{ fontWeight: 700, fontSize: '1.5rem', color: 'var(--navy)' }}>{percent(pr.score)}</span>
               <div style={{ flex: 1 }}>
-                <PersonLine p={pr.b} sub={pr.b.role} />
+                <PersonLine p={pr.b} sub={pr.b.role || jobLine(pr.b)} />
               </div>
             </div>
             <div className="chips">

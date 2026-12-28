@@ -2,10 +2,13 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'motion/react';
-import { UploadCloud, FileCheck2, FileText, ListOrdered, Trash2 } from 'lucide-react';
+import { Camera, UploadCloud, FileCheck2, FileText, ListOrdered, Trash2 } from 'lucide-react';
 import { THEMES, findTheme } from '@/lib/strengths';
 import GlassCard from './GlassCard';
 import ThemeChip from './ThemeChip';
+import Avatar from './Avatar';
+import Liquid from './Liquid';
+import { squarePhoto } from '@/lib/photo';
 
 export interface ProfileValues {
   name: string;
@@ -14,6 +17,8 @@ export interface ProfileValues {
   team: string;
   testDate: string;
   ranking: string[];
+  chapter?: string;
+  manager?: string;
 }
 
 interface Props {
@@ -24,13 +29,18 @@ interface Props {
   teams: string[];
   roles: string[];
   hasReport?: boolean;
+  photo?: string | null;
+  /** People managing their own card: the email stays the one they signed in with. */
+  lockEmail?: boolean;
+  /** HR keeps the org chart details. */
+  org?: { chapters: string[]; managers: { name: string; email: string }[] };
   /** Demo only: supplies a made-up report so the upload can be shown without a real one. */
   sampleReport?: () => File;
 }
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-export default function ProfileForm({ mode, employeeId, initial, onBehalf, teams, roles, hasReport, sampleReport }: Props) {
+export default function ProfileForm({ mode, employeeId, initial, onBehalf, teams, roles, hasReport, photo, lockEmail, org, sampleReport }: Props) {
   const router = useRouter();
   const [v, setV] = useState<ProfileValues>(initial);
   const [file, setFile] = useState<File | null>(null);
@@ -42,7 +52,12 @@ export default function ProfileForm({ mode, employeeId, initial, onBehalf, teams
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [pic, setPic] = useState<{ url: string; blob: Blob | null } | null>(photo ? { url: photo, blob: null } : null);
+  const [picError, setPicError] = useState('');
+  const picInput = useRef<HTMLInputElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  // Finishing a card someone else started: point at what's still missing.
+  const needs = (k: 'role' | 'team' | 'testDate') => (mode === 'edit' && !v[k] ? 'input needs' : 'input');
   const set = (k: keyof ProfileValues) => (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value });
 
   async function pick(f: File | undefined | null) {
@@ -76,6 +91,16 @@ export default function ProfileForm({ mode, employeeId, initial, onBehalf, teams
     );
   }
 
+  async function choosePic(f: File | undefined) {
+    if (!f) return;
+    setPicError('');
+    try {
+      setPic(await squarePhoto(f));
+    } catch {
+      setPicError('That picture couldn’t be opened. Try a JPG or PNG.');
+    }
+  }
+
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setError('');
@@ -101,6 +126,12 @@ export default function ProfileForm({ mode, employeeId, initial, onBehalf, teams
     if (file) body.set('report', file);
     if (!file || manual) body.set('ranking', JSON.stringify(ranking));
     if (onBehalf) body.set('onBehalf', '1');
+    if (pic?.blob) body.set('photo', new File([pic.blob], 'photo.jpg', { type: 'image/jpeg' }));
+    else if (photo && !pic) body.set('photo', 'none');
+    if (org) {
+      body.set('chapter', v.chapter ?? '');
+      body.set('manager', v.manager ?? '');
+    }
     const res = await fetch(mode === 'new' ? '/api/employees' : `/api/employees/${employeeId}`, {
       method: mode === 'new' ? 'POST' : 'PATCH',
       body,
@@ -130,7 +161,7 @@ export default function ProfileForm({ mode, employeeId, initial, onBehalf, teams
     <form onSubmit={save} className="stack" style={{ gap: 'var(--gap)' }}>
       <GlassCard className="pad stack">
         <div className="spread">
-          <h2>1. Your CliftonStrengths report</h2>
+          <h2>1. {onBehalf ? 'Their' : 'Your'} CliftonStrengths report</h2>
           <button type="button" className="btn btn-glass" onClick={() => setManual((m) => !m)}>
             <ListOrdered size={20} aria-hidden /> {manual ? 'Upload a PDF instead' : 'Enter top five by hand'}
           </button>
@@ -173,7 +204,7 @@ export default function ProfileForm({ mode, employeeId, initial, onBehalf, teams
               </strong>
               <span className="muted">
                 {mode === 'edit' && hasReport && !file
-                  ? 'A report is already on file. Upload a new one to replace it.'
+                  ? 'A report is already on file. Add a new one any time: the earlier result stays in the history.'
                   : 'Use the “CliftonStrengths 34” or “Top 5” PDF from Gallup.'}
               </span>
             </div>
@@ -227,7 +258,7 @@ export default function ProfileForm({ mode, employeeId, initial, onBehalf, teams
 
         {ranking.length >= 5 && (
           <div className="stack" style={{ gap: 12 }}>
-            <span className="label">{ranking.length > 5 ? 'Your ranking' : 'Your top five'}</span>
+            <span className="label">{ranking.length > 5 ? 'Full ranking' : 'Top five'}</span>
             <div className="chips">
               {ranking.map((t, i) => (
                 <motion.span key={t} initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: i * 0.025, ease: EASE }}>
@@ -241,6 +272,23 @@ export default function ProfileForm({ mode, employeeId, initial, onBehalf, teams
 
       <GlassCard className="pad stack">
         <h2>2. About {onBehalf ? 'them' : 'you'}</h2>
+        <div className="row" style={{ gap: 20 }}>
+          <Avatar name={v.name || '?'} ranking={v.ranking} photo={pic?.url} size={92} />
+          <div className="stack" style={{ gap: 8 }}>
+            <div className="row" style={{ gap: 10 }}>
+              <button type="button" className="btn btn-glass" onClick={() => picInput.current?.click()}>
+                <Camera size={20} aria-hidden /> {pic ? 'Change photo' : 'Add a photo'}
+              </button>
+              {pic && (
+                <button type="button" className="btn btn-glass" onClick={() => setPic(null)}>
+                  Remove photo
+                </button>
+              )}
+            </div>
+            <small className="hint">{picError || 'Optional. We’ll crop it to a circle.'}</small>
+          </div>
+          <input ref={picInput} type="file" accept="image/*" hidden aria-label="Profile photo" onChange={(e) => (choosePic(e.target.files?.[0]), (e.target.value = ''))} />
+        </div>
         <div className="grid-2">
           <label className="field">
             <span>Full name</span>
@@ -248,11 +296,12 @@ export default function ProfileForm({ mode, employeeId, initial, onBehalf, teams
           </label>
           <label className="field">
             <span>Company email</span>
-            <input className="input" type="email" value={v.email} onChange={set('email')} required placeholder="name@phoenix-dx.com" />
+            <input className="input" type="email" value={v.email} onChange={set('email')} required={!onBehalf} readOnly={lockEmail} placeholder={lockEmail ? undefined : 'name@phoenix-dx.com'} />
+            {lockEmail ? <small className="hint">The email you sign in with.</small> : onBehalf && <small className="hint">They sign in with this to edit their own card.</small>}
           </label>
           <label className="field">
             <span>Role</span>
-            <input className="input" value={v.role} onChange={set('role')} required list="roles" placeholder="For example, Senior Developer" />
+            <input className={needs('role')} value={v.role} onChange={set('role')} required={!onBehalf} list="roles" placeholder="For example, Senior Developer" />
             <datalist id="roles">
               {roles.map((r) => (
                 <option key={r} value={r} />
@@ -261,7 +310,7 @@ export default function ProfileForm({ mode, employeeId, initial, onBehalf, teams
           </label>
           <label className="field">
             <span>Team</span>
-            <input className="input" value={v.team} onChange={set('team')} required list="teams" placeholder="For example, Delivery" />
+            <input className={needs('team')} value={v.team} onChange={set('team')} required={!onBehalf} list="teams" placeholder="For example, Delivery" />
             <datalist id="teams">
               {teams.map((t) => (
                 <option key={t} value={t} />
@@ -269,10 +318,34 @@ export default function ProfileForm({ mode, employeeId, initial, onBehalf, teams
             </datalist>
           </label>
           <label className="field">
-            <span>Date you took the assessment</span>
-            <input className="input" type="date" value={v.testDate} onChange={set('testDate')} max={new Date().toISOString().slice(0, 10)} />
+            <span>Date of the assessment</span>
+            <input className={needs('testDate')} type="date" value={v.testDate} onChange={set('testDate')} max={new Date().toISOString().slice(0, 10)} />
             <small className="hint">Filled in from the report when we can find it.</small>
           </label>
+          {org && (
+            <>
+              <label className="field">
+                <span>Chapter</span>
+                <input className="input" value={v.chapter ?? ''} onChange={set('chapter')} list="chapters" placeholder="For example, Dev: Mobile" />
+                <datalist id="chapters">
+                  {org.chapters.map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+              </label>
+              <label className="field">
+                <span>Reports to</span>
+                <select className="select" value={v.manager ?? ''} onChange={(e) => setV({ ...v, manager: e.target.value })}>
+                  <option value="">No one, or not known</option>
+                  {org.managers.map((m) => (
+                    <option key={m.email} value={m.email}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
         </div>
       </GlassCard>
 
@@ -300,29 +373,12 @@ export default function ProfileForm({ mode, employeeId, initial, onBehalf, teams
             </button>
           )
         ) : (
-          <span className="muted small">Your report is visible only to colleagues who sign in.</span>
+          <span className="muted small">{onBehalf ? 'Leave anything you don’t know. They can fill it in when they sign in.' : 'Your report is visible only to colleagues who sign in.'}</span>
         )}
         <button className="btn btn-primary btn-lg" type="submit" disabled={busy || parsing}>
           {busy ? 'Saving…' : mode === 'new' ? 'Save and add to the hub' : 'Save changes'}
         </button>
       </div>
     </form>
-  );
-}
-
-/** Coloured liquid that swells while a file is dragged over or being read. */
-function Liquid({ active }: { active: boolean }) {
-  const colours = ['#7C3AED', '#F06A10', '#0A8FD8', '#0E9F6E'];
-  return (
-    <div aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none', filter: 'blur(28px)' }}>
-      {colours.map((c, i) => (
-        <motion.span
-          key={c}
-          style={{ position: 'absolute', width: 160, height: 160, borderRadius: '50%', background: c, left: `${10 + i * 22}%`, bottom: -120 }}
-          animate={active ? { y: [-30, -110, -60], opacity: 0.35, scale: [1, 1.25, 1] } : { y: 0, opacity: 0.12, scale: 1 }}
-          transition={active ? { duration: 2.4, repeat: Infinity, repeatType: 'mirror', delay: i * 0.25 } : { duration: 0.6 }}
-        />
-      ))}
-    </div>
   );
 }

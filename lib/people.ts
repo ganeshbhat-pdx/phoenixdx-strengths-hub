@@ -13,5 +13,8 @@ export async function listPeople(): Promise<Person[]> {
     testDate: e.testDate,
     ranking: e.ranking,
     hasReport: e.hasReport,
+    photo: e.photo,
+    chapter: e.chapter,
+    manager: e.manager,
   }));
 }

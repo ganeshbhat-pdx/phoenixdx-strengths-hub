@@ -5,6 +5,7 @@ import { useReducedMotion } from 'motion/react';
 import { themeColour } from '@/lib/strengths';
 import { sharedTop, type Person } from '@/lib/stats';
 import { initials } from './Avatar';
+import { jobLine } from '@/lib/cards';
 import styles from './sphere.module.css';
 
 interface Node {
@@ -195,7 +196,7 @@ export default function Sphere({ people, myId }: { people: Person[]; myId: numbe
       {tip && (
         <div className={styles.tip} style={{ left: tip.x, top: tip.y }}>
           <strong>{tip.p.name}</strong>
-          <span>{tip.p.role}</span>
+          <span>{jobLine(tip.p)}</span>
         </div>
       )}
     </div>

@@ -44,6 +44,7 @@
   top: -24px;
 }
 .bubble {
+  position: relative;
   border-radius: 50%;
   display: grid;
   place-items: center;

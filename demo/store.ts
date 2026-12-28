@@ -1,50 +1,68 @@
-// The demo's "server": the 40 made-up people plus whatever the viewer adds, kept in this browser only.
+// The demo's "server": the made-up people plus whatever the viewer changes, kept in this browser only.
 import { useSyncExternalStore } from 'react';
-import { demoPeople } from '../scripts/demo-people.mjs';
-import { parseReportPdf } from '../lib/parse';
 import { readEmployeeForm } from '../lib/employees';
+import { parseReportPdf } from '../lib/parse';
+import { applyResult, couldBe, type Result } from '../lib/cards';
+import { readStaffList } from '../lib/folder';
+import { orgChanges } from '../lib/org';
 import type { Person } from '../lib/stats';
+import { base, earlier } from './org';
 
 export const VISITOR = { name: 'Alex Morgan', email: 'alex.morgan@example.com' };
-const KEY = 'strengths-hub-demo';
-const MY_ID = 41;
-const base: Person[] = demoPeople().map((p, i) => ({ id: i + 1, ...p, hasReport: false }));
+export const HR = { name: 'Sam Kim', email: 'sam.kim@example.com' };
+const KEY = 'strengths-hub-demo-2';
 
-interface State {
-  signedIn: boolean;
-  mine: Person | null;
-  people: Person[];
+type Card = Person & { history?: Result[] };
+interface Saved {
+  /** Email of whoever is signed in. */
+  who: string | null;
+  /** Cards added or changed; null means removed. */
+  cards: Record<number, Card | null>;
+  hr: string[];
 }
-let state: State = { signedIn: false, mine: null, people: base };
+interface State extends Saved {
+  people: Card[];
+}
+const fresh: Saved = { who: null, cards: {}, hr: [HR.email] };
+let state: State = make(fresh);
 try {
   const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-  if (saved) state = make(!!saved.signedIn, saved.mine ?? null);
+  if (saved?.cards && saved.hr) state = make(saved);
 } catch {
   /* storage can be unavailable; start fresh */
 }
 
-function make(signedIn: boolean, mine: Person | null): State {
-  return { signedIn, mine, people: mine ? [...base, mine] : base };
+function make(s: Saved): State {
+  const start: Card[] = base.map((p) => ({ ...p, history: earlier[p.id] ?? [] }));
+  const people = [...start.filter((p) => !(p.id in s.cards)), ...Object.values(s.cards).filter((c): c is Card => !!c)];
+  return { ...s, people: people.sort((a, b) => a.name.localeCompare(b.name)) };
 }
 const subs = new Set<() => void>();
-function set(signedIn: boolean, mine: Person | null) {
-  state = make(signedIn, mine);
+function set(change: Partial<Saved>) {
+  const next: Saved = { who: state.who, cards: state.cards, hr: state.hr, ...change };
+  state = make(next);
   try {
-    localStorage.setItem(KEY, JSON.stringify({ signedIn, mine }));
+    localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
     /* fine without it */
   }
   subs.forEach((f) => f());
 }
+const put = (c: Card) => set({ cards: { ...state.cards, [c.id]: c } });
 export const useStore = () => useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => state);
-export const resetDemo = () => set(false, null);
+export const resetDemo = () => set(fresh);
+export const signInAs = (email: string) => set({ who: email });
+export const nameOf = (email: string) => (email === VISITOR.email ? VISITOR.name : (state.people.find((p) => p.email === email)?.name ?? email.split('@')[0]));
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const bad = (error: string, status = 400) => json({ error }, status);
+const dataUrl = (bytes: Uint8Array) => `data:image/jpeg;base64,${btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''))}`;
 
 async function api(path: string, method: string, body: unknown): Promise<Response> {
-  if (path === '/api/auth/session') return set(true, state.mine), json({ ok: true });
-  if (path === '/api/auth/logout') return set(false, state.mine), json({ ok: true });
+  const me = state.who ?? '';
+  const isHr = state.hr.includes(me);
+  if (path === '/api/auth/session') return set({ who: JSON.parse(String(body)).idToken }), json({ ok: true });
+  if (path === '/api/auth/logout') return set({ who: null }), json({ ok: true });
   if (path === '/api/parse') {
     const file = (body as FormData).get('report') as File;
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -54,13 +72,55 @@ async function api(path: string, method: string, body: unknown): Promise<Respons
     if (!parsed || parsed.ranking.length < 5) return bad('We couldn’t find a ranked list of themes in that PDF. You can enter your top five by hand instead.', 422);
     return json(parsed);
   }
-  if (path.startsWith('/api/employees')) {
-    if (method === 'DELETE') return set(true, null), json({ ok: true });
-    const input = await readEmployeeForm(body as FormData, method === 'POST');
+  if (path === '/api/access') {
+    if (!isHr) return bad('Only people with HR access can do that.', 403);
+    const email = String(JSON.parse(String(body)).email).trim().toLowerCase();
+    if (method === 'POST' && !email.endsWith('@example.com')) return bad('In this demo, use an address ending in @example.com.');
+    const rest = state.hr.filter((e) => e !== email);
+    return set({ hr: method === 'POST' ? [...rest, email] : rest }), json({ ok: true });
+  }
+  if (path === '/api/org') {
+    if (!isHr) return bad('Only people with HR access can do that.', 403);
+    const { changes } = orgChanges(readStaffList(JSON.parse(String(body)).csv), state.people);
+    set({ cards: { ...state.cards, ...Object.fromEntries(changes.map((c) => [c.id, { ...state.people.find((p) => p.id === c.id)!, ...c }])) } });
+    return json({ changed: changes.length });
+  }
+  const m = path.match(/^\/api\/employees(?:\/(\d+)(\/claim)?)?$/);
+  if (m) {
+    const card = m[1] ? state.people.find((p) => p.id === Number(m[1])) : undefined;
+    if (m[2]) {
+      if (!card || card.email || !couldBe(card.name, me)) return bad('That card couldn’t be linked to you. Ask HR to add your email to it.', 403);
+      return put({ ...card, email: me }), json({ id: card.id });
+    }
+    const own = !!card && card.email === me;
+    if (card && !own && !isHr) return bad('You can only change your own card.', 403);
+    if (method === 'DELETE') return set({ cards: { ...state.cards, [card!.id]: null } }), json({ ok: true });
+    const form = body as FormData;
+    const onBehalf = isHr && form.get('onBehalf') === '1';
+    const input = await readEmployeeForm(form, method === 'POST', onBehalf || (!!card && !own));
     if (typeof input === 'string') return bad(input);
-    const { report: _report, ...rest } = input;
-    set(true, { id: MY_ID, ...rest, email: rest.email || VISITOR.email, ranking: rest.ranking ?? state.mine!.ranking, hasReport: false });
-    return json({ id: MY_ID });
+    const email = card ? (isHr ? input.email : card.email) : onBehalf ? input.email : me;
+    if (email && state.people.some((p) => p.email === email && p.id !== card?.id)) return bad('Someone in the hub already has that email.', 409);
+    const next: Result = { testDate: input.testDate, ranking: input.ranking ?? card!.ranking };
+    const before: Result = { testDate: card?.testDate ?? null, ranking: card?.ranking ?? [] };
+    const changed = !!input.report || next.ranking.join() !== before.ranking.join();
+    const { now, log } = changed ? applyResult(before, card?.history ?? [], next) : { now: next, log: card?.history ?? [] };
+    const id = card?.id ?? Math.max(base.length, ...Object.keys(state.cards).map(Number)) + 1;
+    put({
+      id,
+      name: input.name,
+      role: input.role,
+      team: input.team,
+      email,
+      testDate: now.testDate,
+      ranking: now.ranking,
+      history: log,
+      hasReport: false,
+      photo: input.photo ? dataUrl(input.photo) : input.photo === null ? null : card?.photo,
+      chapter: (isHr ? input.chapter : undefined) ?? card?.chapter ?? '',
+      manager: (isHr ? input.manager : undefined) ?? card?.manager ?? '',
+    });
+    return json({ id });
   }
   return bad('Not part of the demo.', 404);
 }

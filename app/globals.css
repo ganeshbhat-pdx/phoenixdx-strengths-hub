@@ -348,6 +348,7 @@ a:hover {
 
 .field {
   display: grid;
+  align-content: start;
   gap: 8px;
 }
 .field > span,
@@ -592,4 +593,28 @@ a:hover {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ---------- Cards that need something ---------- */
+.face {
+  position: absolute;
+  inset: var(--in, 3px);
+  width: calc(100% - 2 * var(--in, 3px));
+  height: calc(100% - 2 * var(--in, 3px));
+  border-radius: inherit;
+  object-fit: cover;
+}
+.input.needs {
+  border-color: #e0a04a;
+  background: #fffaf1;
+}
+.input.needs:focus {
+  border-color: var(--link);
+}
+.input[readonly] {
+  background: rgba(5, 19, 39, 0.04);
+  color: var(--slate);
+}
+.glass.nudge {
+  background: linear-gradient(100deg, #fff6e8, rgba(255, 255, 255, 0.9) 60%);
 }

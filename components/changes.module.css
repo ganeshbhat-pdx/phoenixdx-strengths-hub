@@ -1,0 +1,63 @@
+.sum {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.heads {
+  display: flex;
+  justify-content: space-between;
+  color: var(--navy);
+  margin-top: 8px;
+}
+.chart {
+  display: grid;
+  grid-template-columns: auto minmax(40px, 1fr) auto;
+  gap: 10px;
+  overflow: hidden;
+}
+.chart svg {
+  width: 100%;
+  display: block;
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.list li {
+  display: flex;
+  align-items: center;
+  transition: opacity 0.2s;
+}
+.list[data-side='then'] li {
+  justify-content: flex-end;
+}
+@media (max-width: 760px) {
+  .sum {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .heads {
+    gap: 24px;
+    font-size: 0.9rem;
+  }
+  .heads strong:last-child {
+    text-align: right;
+  }
+  .chart {
+    gap: 2px;
+    grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr);
+  }
+  .chart :global(.chip) {
+    font-size: 0.65rem;
+    min-height: 34px;
+    padding: 4px 8px 4px 5px;
+    gap: 5px;
+  }
+  .chart :global(.chip .dot) {
+    width: 19px;
+    height: 19px;
+    font-size: 0.62rem;
+  }
+}

@@ -5,8 +5,8 @@ export function initials(name: string) {
   return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
 }
 
-/** Initials on a gradient made from the person's top two theme colours. */
-export default function Avatar({ name, ranking, size = 56 }: { name: string; ranking: string[]; size?: number }) {
+/** The person's photo ringed in their top two theme colours, or their initials on the same two colours. */
+export default function Avatar({ name, ranking, photo, size = 56 }: { name: string; ranking: string[]; photo?: string | null; size?: number }) {
   const a = themeColour(ranking[0] ?? '');
   const b = themeColour(ranking[1] ?? ranking[0] ?? '');
   return (
@@ -20,6 +20,7 @@ export default function Avatar({ name, ranking, size = 56 }: { name: string; ran
         flex: 'none',
         display: 'grid',
         placeItems: 'center',
+        position: 'relative',
         color: '#fff',
         fontFamily: 'var(--display)',
         fontWeight: 700,
@@ -31,7 +32,7 @@ export default function Avatar({ name, ranking, size = 56 }: { name: string; ran
         textShadow: '0 1px 2px rgba(0,0,0,.25)',
       }}
     >
-      {initials(name)}
+      {photo ? <img src={photo} alt="" className="face" style={{ '--in': `${Math.max(3, size * 0.05)}px` } as React.CSSProperties} /> : initials(name)}
     </span>
   );
 }

@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { motion } from 'motion/react';
-import { Home, Users, LayoutGrid, Sparkles, Network, LogOut } from 'lucide-react';
+import { Home, Users, LayoutGrid, Sparkles, Network, LogOut, ShieldCheck } from 'lucide-react';
 import styles from './nav.module.css';
 
 const LINKS = [
@@ -13,7 +13,7 @@ const LINKS = [
   { href: '/constellation', label: 'Constellation', icon: Network },
 ];
 
-export default function Nav({ userName, extra }: { userName: string; extra?: React.ReactNode }) {
+export default function Nav({ userName, isAdmin = false, extra }: { userName: string; isAdmin?: boolean; extra?: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const active = (href: string) => (href === '/' ? path === '/' : path.startsWith(href) || (href === '/directory' && path.startsWith('/people')));
@@ -26,7 +26,7 @@ export default function Nav({ userName, extra }: { userName: string; extra?: Rea
 
   return (
     <header className={styles.bar}>
-      <nav className={`${styles.nav} glass`} aria-label="Main">
+      <nav className={`${styles.nav} ${isAdmin ? styles.six : ''} glass`} aria-label="Main">
         <Link href="/" className={styles.brand} aria-label="Strengths Hub home">
           <img src="/brand/pdx-icon.png" alt="" width={30} height={26} />
           <span>
@@ -34,7 +34,7 @@ export default function Nav({ userName, extra }: { userName: string; extra?: Rea
           </span>
         </Link>
         <ul className={styles.links}>
-          {LINKS.map(({ href, label, icon: Icon }) => {
+          {[...LINKS, ...(isAdmin ? [{ href: '/hr', label: 'HR tools', icon: ShieldCheck }] : [])].map(({ href, label, icon: Icon }) => {
             const on = active(href);
             return (
               <li key={href}>

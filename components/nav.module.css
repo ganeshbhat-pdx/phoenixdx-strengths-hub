@@ -113,6 +113,15 @@
 .signout:hover {
   background: rgba(5, 19, 39, 0.12);
 }
+.six .signout .label {
+  display: none;
+}
+@media (max-width: 1279px) {
+  .six .label,
+  .six .brandSub {
+    display: none;
+  }
+}
 @media (max-width: 1180px) {
   .userName {
     display: none;
@@ -142,5 +151,11 @@
   }
   .link {
     padding: 0 11px;
+  }
+  .six .link {
+    padding: 0 7px;
+  }
+  .six .signout {
+    padding: 0 12px;
   }
 }

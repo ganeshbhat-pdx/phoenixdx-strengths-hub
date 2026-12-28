@@ -9,6 +9,7 @@ import { leadDomain, sharedTop, type Person } from '@/lib/stats';
 import { initials } from '@/components/Avatar';
 import ThemeChip from '@/components/ThemeChip';
 import EmptyState from '@/components/EmptyState';
+import { jobLine } from '@/lib/cards';
 import styles from './constellation.module.css';
 
 type Layout = 'tree' | 'web';
@@ -417,13 +418,17 @@ export default function Constellation({ people, myId }: { people: Person[]; myId
                   onPointerLeave={() => setHover(null)}
                   onClick={() => setFocus({ kind: 'person', id: p.id })}
                 >
-                  <title>{`${p.name}, ${p.role}`}</title>
+                  <title>{`${p.name}, ${jobLine(p)}`}</title>
                   {p.id === myId && <circle r={r + 8} fill="none" stroke="#fff" strokeWidth={2.5} strokeDasharray="4 5" />}
                   <circle r={r} fill={findTheme(p.ranking[0])!.colour} stroke={lead.colour} strokeWidth={4} filter={isFocus ? 'url(#glow)' : undefined} />
                   <circle r={r} fill="url(#core)" opacity={0.6} />
-                  <text textAnchor="middle" dominantBaseline="central" fill="#fff" fontSize={isFocus ? 18 : 14} fontWeight={700} style={{ fontFamily: 'var(--display)', pointerEvents: 'none', textShadow: '0 1px 2px rgba(0,0,0,.4)' }}>
-                    {initials(p.name)}
-                  </text>
+                  {p.photo ? (
+                    <image href={p.photo} x={3 - r} y={3 - r} width={(r - 3) * 2} height={(r - 3) * 2} preserveAspectRatio="xMidYMid slice" style={{ clipPath: 'circle(50%)', pointerEvents: 'none' }} />
+                  ) : (
+                    <text textAnchor="middle" dominantBaseline="central" fill="#fff" fontSize={isFocus ? 18 : 14} fontWeight={700} style={{ fontFamily: 'var(--display)', pointerEvents: 'none', textShadow: '0 1px 2px rgba(0,0,0,.4)' }}>
+                      {initials(p.name)}
+                    </text>
+                  )}
                   {(isFocus || layout === 'web') && (
                     <text y={r + 20} textAnchor="middle" fill="#fff" fontSize={15} fontWeight={700} style={{ pointerEvents: 'none', paintOrder: 'stroke', stroke: 'rgba(5,19,39,.9)', strokeWidth: 4 }}>
                       {p.name.split(' ')[0]}
@@ -496,7 +501,7 @@ function PersonDetail({ p, people }: { p: Person; people: Person[] }) {
           {p.name}
         </Link>
         <div style={{ color: '#cfe0f3' }}>
-          {p.role} · {p.team}
+          {jobLine(p)}
         </div>
         {p.email && (
           <a href={`mailto:${p.email}`} style={{ color: '#8cc6ed' }}>

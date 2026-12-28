@@ -83,7 +83,9 @@ Strengths reports are personal information. In this app:
 
 - Every page, API route and report download requires a verified sign-in from a company email domain.
 - Uploaded PDFs are stored in Firebase Storage with random file names. Security rules block all direct browser access; the server hands a report only to signed-in colleagues.
-- People can edit or remove their own profile (which deletes their report); admins can do the same for anyone.
+- People can create, edit and remove only their own card. People with HR access can do the same for anyone, and choose who else has HR access.
+- Earlier results are visible only to the person and HR. Removing a card deletes its reports, history and photo.
+- When HR adds a folder, files are checked in the browser. Only the reports being saved are uploaded.
 - `.env*` and all `*.pdf` files are git-ignored. **Never commit real reports or keys.**
 
 Natural next steps: company single sign-on (Microsoft or Google), a consent note on first upload, and an export for HR.

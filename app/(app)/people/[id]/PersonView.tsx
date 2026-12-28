@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Mail, CalendarDays, FileText, Pencil, Users, Briefcase } from 'lucide-react';
+import { Mail, CalendarDays, FileText, Pencil, Users, Briefcase, Network, Shapes } from 'lucide-react';
 import { mostSimilarTo, personDomainMix, percent, type Person } from '@/lib/stats';
 import Bloom, { personPetals } from '@/components/Bloom';
 import { DOMAINS, findTheme } from '@/lib/strengths';
@@ -8,29 +8,48 @@ import GlassCard from '@/components/GlassCard';
 import Avatar from '@/components/Avatar';
 import ThemeChip from '@/components/ThemeChip';
 import { DomainBar, FadeIn } from '@/components/viz';
+import { jobLine, missing, missingText, retakeDue, type Result } from '@/lib/cards';
+import { RetakeNudge } from '@/components/CardPrompt';
+import Changes from '@/components/Changes';
 import RankList from './RankList';
 
-export default function PersonView({ p, people, canEdit }: { p: Person; people: Person[]; canEdit: boolean }) {
+export default function PersonView({ p, people, canEdit, mine = false, history = [] }: { p: Person; people: Person[]; canEdit: boolean; mine?: boolean; history?: Result[] }) {
   const mix = personDomainMix(p);
+  const boss = p.manager ? people.find((x) => x.email === p.manager) : undefined;
   const similar = mostSimilarTo(p, people, 3);
 
   return (
     <div className="stack" style={{ gap: 'var(--gap)' }}>
+      {canEdit && retakeDue(p.testDate) && <RetakeNudge person={p} mine={mine} />}
       <FadeIn>
         <GlassCard className="pad">
           <div className="spread" style={{ alignItems: 'flex-start' }}>
             <div className="row" style={{ gap: 24, alignItems: 'center' }}>
-              <Avatar name={p.name} ranking={p.ranking} size={104} />
+              <Avatar name={p.name} ranking={p.ranking} photo={p.photo} size={104} />
               <div className="stack" style={{ gap: 8 }}>
                 <h1 style={{ fontSize: 'clamp(2rem, 3.6vw, 2.8rem)' }}>{p.name}</h1>
                 <div className="row" style={{ gap: '8px 22px', fontWeight: 600, color: 'var(--navy)' }}>
                   <span className="row" style={{ gap: 8 }}>
-                    <Briefcase size={20} aria-hidden /> {p.role}
+                    <Briefcase size={20} aria-hidden /> {p.role || 'Role not added yet'}
                   </span>
                   <span className="row" style={{ gap: 8 }}>
-                    <Users size={20} aria-hidden /> {p.team}
+                    <Users size={20} aria-hidden /> {p.team || 'Team not added yet'}
                   </span>
                 </div>
+                {(p.chapter || boss) && (
+                  <div className="row" style={{ gap: '8px 22px' }}>
+                    {p.chapter && (
+                      <span className="row" style={{ gap: 8 }}>
+                        <Shapes size={20} aria-hidden /> {p.chapter}
+                      </span>
+                    )}
+                    {boss && (
+                      <span className="row" style={{ gap: 8 }}>
+                        <Network size={20} aria-hidden /> Reports to <Link href={`/people/${boss.id}`}>{boss.name}</Link>
+                      </span>
+                    )}
+                  </div>
+                )}
                 <div className="row" style={{ gap: '8px 22px' }}>
                   {p.email && (
                     <a href={`mailto:${p.email}`} className="row" style={{ gap: 8 }}>
@@ -56,6 +75,11 @@ export default function PersonView({ p, people, canEdit }: { p: Person; people: 
               )}
             </div>
           </div>
+          {canEdit && missing(p).length > 0 && (
+            <p style={{ marginTop: 18 }}>
+              Still needs {mine ? 'your' : 'their'} {missingText(p)}. <Link href={`/people/${p.id}/edit`}>Add it now</Link>
+            </p>
+          )}
         </GlassCard>
       </FadeIn>
 
@@ -91,6 +115,8 @@ export default function PersonView({ p, people, canEdit }: { p: Person; people: 
         </GlassCard>
       </div>
 
+      {history.length > 0 && <Changes now={p} history={history} name={p.name} />}
+
       {p.ranking.length > 5 && (
         <GlassCard className="pad stack">
           <h2>Full ranking</h2>
@@ -112,12 +138,12 @@ export default function PersonView({ p, people, canEdit }: { p: Person; people: 
               <Link key={s.b.id} href={`/people/${s.b.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
                 <GlassCard interactive className="pad-sm stack" style={{ gap: 16, height: '100%', background: 'rgba(255,255,255,.7)' }}>
                   <div className="row" style={{ flexWrap: 'nowrap' }}>
-                    <Avatar name={s.b.name} ranking={s.b.ranking} size={48} />
+                    <Avatar name={s.b.name} ranking={s.b.ranking} photo={s.b.photo} size={48} />
                     <div style={{ minWidth: 0 }}>
                       <strong className="clip" style={{ display: 'block', color: 'var(--navy)' }}>
                         {s.b.name}
                       </strong>
-                      <p className="small muted clip">{s.b.role}</p>
+                      <p className="small muted clip">{jobLine(s.b)}</p>
                     </div>
                     <span className="num-face" style={{ marginLeft: 'auto', fontWeight: 700, color: 'var(--navy)', fontSize: '1.3rem' }}>{percent(s.score)}</span>
                   </div>

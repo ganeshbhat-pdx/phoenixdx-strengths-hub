@@ -1,7 +1,7 @@
 import 'server-only';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { getUserById } from './db';
+import { getUserById, hrEmails } from './db';
 import { adminAuth } from './firebase-admin';
 import { SESSION_COOKIE, SESSION_DAYS } from './session-cookie';
 
@@ -9,6 +9,7 @@ export interface CurrentUser {
   id: string;
   email: string;
   name: string;
+  /** Has HR access: can add, edit and remove anyone's card. */
   isAdmin: boolean;
 }
 
@@ -41,7 +42,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     const claims = await adminAuth().verifySessionCookie(cookie);
     const user = await getUserById(claims.uid);
     if (!user) return null;
-    return { id: user.id, email: user.email, name: user.name, isAdmin: user.isAdmin || isAdminEmail(user.email) };
+    return { id: user.id, email: user.email, name: user.name, isAdmin: user.isAdmin || isAdminEmail(user.email) || (await hrEmails()).includes(user.email) };
   } catch {
     return null;
   }
